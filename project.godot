@@ -33,8 +33,8 @@ PulseLiteUI="*res://addons/pulselite_ui/PulseLiteUI.gd"
 Audio="*res://scripts/audio.gd"
 Feel="*res://scripts/feel.gd"
 Transition="*res://scripts/scene_transition.gd"
-_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 AppState="*res://scripts/app_state.gd"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 
@@ -45,7 +45,7 @@ window/stretch/aspect="expand"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/saltmire_spark/plugin.cfg", "res://addons/godotx_label_up/plugin.cfg", "res://addons/saltmire_juice/plugin.cfg", "res://addons/saltmire_trail/plugin.cfg", "res://addons/pulselite_ui/plugin.cfg", "res://addons/settings_menu/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/godotx_label_up/plugin.cfg", "res://addons/pulselite_ui/plugin.cfg", "res://addons/saltmire_juice/plugin.cfg", "res://addons/saltmire_spark/plugin.cfg", "res://addons/saltmire_trail/plugin.cfg", "res://addons/settings_menu/plugin.cfg")
 
 [gui]
 
