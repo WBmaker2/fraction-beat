@@ -6,11 +6,15 @@ extends Control
 
 const STAGE_SCENE := "res://scenes/stage.tscn"
 const SONG_SELECT_SCENE := "res://scenes/song_select.tscn"
+const TITLE_SCENE := "res://scenes/title.tscn"
+const COMPOSE_SCENE := "res://scenes/compose.tscn"
 const SETTINGS_SCENE := preload("res://scenes/settings.tscn")
 const TAP_KEYS: Array[int] = [KEY_SPACE, KEY_J, KEY_F, KEY_D, KEY_K]
 const COUNT_WORDS: Array[String] = ["하나", "둘", "셋", "넷", "다섯", "여섯", "일곱", "여덟"]
 const FRAME_W := 1280.0
 const FRAME_H := 720.0
+const PRACTICE_SPEED := 0.75
+const CHALLENGE_SPEED := 1.25
 
 var _db: ChartDB
 var _song: Dictionary = {}
@@ -19,7 +23,10 @@ var _song_index: int = 0
 var _song_count: int = 4
 var _next_song_id: String = ""
 var _next_title: String = ""
+var _mode: String = "normal"
 var _practice: bool = false
+var _challenge: bool = false
+var _is_custom: bool = false
 var _speed: float = 1.0
 var _flow: SongFlow
 var _clock: SongClock
@@ -83,19 +90,28 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_db = ChartDB.load_from_file()
-	_song = _db.get_song(AppState.selected_song_id)
-	if _song.is_empty():
-		AppState.selected_song_id = "song-1"
-		_song = _db.get_song("song-1")
+	_is_custom = not AppState.custom_song.is_empty()
+	if _is_custom:
+		# 오늘의 박자·악보 공방처럼 songs.json에 없는 곡은 AppState.custom_song으로 들어온다.
+		_song = AppState.custom_song.duplicate(true)
+	else:
+		_song = _db.get_song(AppState.selected_song_id)
+		if _song.is_empty():
+			AppState.selected_song_id = "song-1"
+			_song = _db.get_song("song-1")
 	_song_id = str(_song.get("id", "song-1"))
-	_song_index = maxi(0, _db.get_index(_song_id))
+	_song_index = _db.get_index(_song_id)
 	_song_count = _db.songs.size()
-	_next_song_id = _db.next_song_id(_song_id)
+	_next_song_id = "" if _is_custom else _db.next_song_id(_song_id)
 	if not _next_song_id.is_empty():
 		_next_title = str(_db.get_song(_next_song_id).get("title", ""))
-	_practice = AppState.practice
-	_speed = 0.75 if _practice else 1.0
-	_flow = SongFlow.new(_song, _practice)
+	_mode = AppState.mode
+	if _mode != "practice" and _mode != "challenge":
+		_mode = "practice" if AppState.practice else "normal"
+	_practice = _mode == "practice"
+	_challenge = _mode == "challenge"
+	_speed = PRACTICE_SPEED if _practice else (CHALLENGE_SPEED if _challenge else 1.0)
+	_flow = SongFlow.new(_song, _practice, _mode)
 	_clock = SongClock.new(float(_song.get("bar_seconds", 2.5)), SettingsData.latency_offset_seconds(), _speed)
 	# 무대 배경 음악 정지 (타이틀 테마가 재생 중이면 부드럽게 끔)
 	Audio.stop_music(0.25)
@@ -317,8 +333,8 @@ func _build_ui() -> void:
 	hint_lbl_b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_box.add_child(hint_lbl_b)
 	_mode_chip = UiKit.make_label("", 18, Color("c9b4ff"), HORIZONTAL_ALIGNMENT_RIGHT)
-	_mode_chip.position = Vector2(900, 676)
-	_mode_chip.size = Vector2(356, 28)
+	_mode_chip.position = Vector2(650, 676)
+	_mode_chip.size = Vector2(606, 28)
 	_mode_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame.add_child(_mode_chip)
 
@@ -399,8 +415,13 @@ func _build_ui() -> void:
 	intro_box.add_theme_constant_override("separation", 8)
 	intro_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_intro_panel.add_child(intro_box)
-	var song_no := "%d곡%s" % [_song_index + 1, "  ·  연습 모드" if _practice else ""]
-	var no_lbl := UiKit.make_label(song_no, 24, Color("c9b4ff") if _practice else UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var mode_suffix := ""
+	if _practice:
+		mode_suffix = "  ·  연습 모드"
+	elif _challenge:
+		mode_suffix = "  ·  도전 모드"
+	var song_no := "%s%s" % [_song_heading(), mode_suffix]
+	var no_lbl := UiKit.make_label(song_no, 24, Color("c9b4ff") if _practice else (Color("ffb37a") if _challenge else UiKit.GOLD), HORIZONTAL_ALIGNMENT_CENTER)
 	intro_box.add_child(no_lbl)
 	var t_lbl := UiKit.make_label(str(_song.get("title", "")), 58, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	intro_box.add_child(t_lbl)
@@ -464,7 +485,7 @@ func _build_overlays() -> void:
 	p_panel.add_child(p_box)
 	_pause_title = UiKit.make_label("일시정지", 40, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	p_box.add_child(_pause_title)
-	var p_sub := UiKit.make_label("%s  ·  %s" % [str(_song.get("title", "")), "연습 모드" if _practice else "일반 모드"], 21, UiKit.SOFT_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var p_sub := UiKit.make_label("%s  ·  %s" % [str(_song.get("title", "")), _mode_display_label()], 21, UiKit.SOFT_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	p_box.add_child(p_sub)
 	var sp_p := Control.new()
 	sp_p.custom_minimum_size = Vector2(0, 6)
@@ -500,11 +521,63 @@ func _build_overlays() -> void:
 	add_child(_settings_panel)
 	_settings_panel.connect("closed", _on_settings_closed)
 
+func _is_daily() -> bool:
+	return _is_custom and AppState.origin == "daily"
+
+func _is_compose() -> bool:
+	return _is_custom and not _is_daily()
+
+## 시작 배너의 곡 번호 자리: "5곡" | "오늘의 박자" | "악보 공방"
+func _song_heading() -> String:
+	if _is_daily():
+		return "오늘의 박자"
+	if _is_compose():
+		return "악보 공방"
+	return "%d곡" % (_song_index + 1)
+
+func _mode_display_label() -> String:
+	if _is_daily():
+		return "오늘의 박자"
+	if _is_compose():
+		return "악보 공방"
+	if _practice:
+		return "연습 모드"
+	if _challenge:
+		return "도전 모드"
+	return "일반 모드"
+
+func _mode_note_text() -> String:
+	if _is_daily():
+		return "오늘의 박자 · 별·해금과 따로 기록돼요"
+	if _is_compose():
+		return "악보 공방 · 내가 만든 악보 · 별·해금·기록에 반영되지 않아요"
+	if _practice:
+		return "연습 모드 · 별·해금·기록에 반영되지 않아요"
+	if _challenge:
+		return "도전 모드 · 1.25배속 · 가이드 없음 · 도전 기록에만 반영돼요"
+	return ""
+
 func _apply_static_info() -> void:
-	_song_label.text = "%d곡 · %s" % [_song_index + 1, str(_song.get("title", ""))]
+	if _is_daily():
+		_song_label.text = str(_song.get("title", "오늘의 박자"))
+	elif _is_compose():
+		_song_label.text = "악보 공방 · %s" % str(_song.get("title", "나의 악보"))
+	else:
+		_song_label.text = "%d곡 · %s" % [_song_index + 1, str(_song.get("title", ""))]
 	var grid_txt: String = str(_song.get("grid_text", ""))
-	_grid_chip.text = ("눈금: %s  ·  %s" % [grid_txt, str(_song.get("concept", ""))]) if not _practice else ("눈금: %s  ·  연습 모드 0.75배속 · 모든 경계 고스트" % grid_txt)
-	_mode_chip.text = "연습 모드 · 별·기록에 반영되지 않아요" if _practice else ""
+	if _practice:
+		_grid_chip.text = "눈금: %s  ·  연습 모드 0.75배속 · 모든 경계 고스트" % grid_txt
+	elif _challenge:
+		_grid_chip.text = "눈금: %s  ·  도전 모드 1.25배속 · 가이드 없음" % grid_txt
+	else:
+		_grid_chip.text = "눈금: %s  ·  %s" % [grid_txt, str(_song.get("concept", ""))]
+	_mode_chip.text = _mode_note_text()
+	if _challenge:
+		_mode_chip.add_theme_color_override("font_color", Color("ffb37a"))
+	elif _practice:
+		_mode_chip.add_theme_color_override("font_color", Color("c9b4ff"))
+	else:
+		_mode_chip.add_theme_color_override("font_color", Color("c9b4ff"))
 	_accuracy_label.text = "정확도 100.0%"
 	_combo_label.text = "콤보 ×0"
 	_update_mute_label()
@@ -540,6 +613,9 @@ func _begin_playback() -> void:
 	_song_time = 0.0
 	_current_measure = -1
 	var stream: AudioStream = load(str(_song.get("audio", "")))
+	if stream != null and bool(_song.get("loop_audio", false)) and stream is AudioStreamOggVorbis:
+		# 오늘의 박자·악보 공방 반주는 루프로 재생한다(곡 끝에서 페이드아웃).
+		(stream as AudioStreamOggVorbis).loop = true
 	_output_latency = AudioServer.get_output_latency()
 	var now: float = _now()
 	var next_mix: float = AudioServer.get_time_to_next_mix()
@@ -659,9 +735,9 @@ func _update_live_ui() -> void:
 			if m != _current_measure:
 				_switch_measure(m)
 			_ruler.set_playhead(p, true)
-			# 다음 마디 미리보기: 현재 마디 60% 이후
+			# 다음 마디 미리보기: 현재 마디 60% 이후 (도전 모드는 미리보기도 끈다)
 			var has_next: bool = m + 1 < _flow.measure_count()
-			var show_prev: bool = has_next and p >= 0.6
+			var show_prev: bool = has_next and p >= 0.6 and not _challenge
 			if show_prev and not _preview_panel.visible:
 				_preview_panel.visible = true
 				_preview_recipe.show_measure(_flow.measure_state(m + 1), {"compact": true, "font_size": 18, "reveal_blank": false})
@@ -690,18 +766,21 @@ func _enter_measure_visual(m: int) -> void:
 	if ms.is_empty():
 		return
 	_measure_label.text = "마디 %d/%d" % [m + 1, _flow.measure_count()]
-	# 말풍선 도움말
-	var tip := ""
-	if int(ms.get("blank_index", -1)) >= 0:
-		tip = str(_song.get("blank_hint", "?는 1에서 아는 조각을 뺀 것!"))
-	elif m == 0:
-		tip = str(_song.get("intro_line", ""))
-	elif m == _flow.measure_count() - 1:
-		tip = "마지막 마디! 시계탑 종을 울려요!"
-	if not tip.is_empty():
-		_show_bubble(tip, 3.6 if m > 0 else 4.5)
-		if m > 0:
-			_dore.react("think", 1.4)
+	# 말풍선 도움말 (도전 모드는 힌트를 끈다)
+	if not _challenge:
+		var tip := ""
+		if int(ms.get("blank_index", -1)) >= 0:
+			tip = str(_song.get("blank_hint", "?는 1에서 아는 조각을 뺀 것!"))
+		elif m == 0:
+			tip = str(_song.get("intro_line", ""))
+		elif m == _flow.measure_count() - 1:
+			tip = "마지막 마디! 시계탑 종을 울려요!"
+		if not tip.is_empty():
+			_show_bubble(tip, 3.6 if m > 0 else 4.5)
+			if m > 0:
+				_dore.react("think", 1.4)
+	else:
+		_bubble_panel.visible = false
 	# 미리보기 숨김 (60% 이후 다시 표시)
 	_preview_panel.visible = false
 	if m + 1 < _flow.measure_count():
@@ -866,8 +945,33 @@ func _handle_finished() -> void:
 	_preview_panel.visible = false
 	_result = _flow.result()
 	# SaveGame이 연습 모드(practice=true)는 별·해금·도감·최고 기록에 반영하지 않고 연습 최고 정확도만 저장한다.
-	_save_summary = SaveGame.record_result(_song_id, _result, _next_song_id)
+	# 도전 모드(challenge=true)는 songs[id].challenge에만 따로 기록한다.
+	if _is_daily():
+		_save_summary = SaveGame.record_daily(str(_song.get("date_key", "")), {
+			"accuracy": float(_result.get("accuracy", 0.0)),
+			"stars": int(_result.get("stars", 0)),
+			"blank_first_try": _blank_success_count(_result),
+		})
+		_save_summary["daily"] = true
+	elif _is_compose():
+		_save_summary = {"compose": true, "saved": false, "new_unlock": "", "new_recipes": 0}
+	else:
+		_save_summary = SaveGame.record_result(_song_id, _result, _next_song_id)
 	_flow.state = "finished"
+
+## 오늘의 박자 기록용: 빈칸 마디 첫 도전 성공 개수
+func _blank_success_count(res: Dictionary) -> int:
+	var n := 0
+	for b in (res.get("blank_first_try", []) as Array):
+		if bool((b as Dictionary).get("first_try", false)):
+			n += 1
+	return n
+
+## 오늘의 박자 결과 복사용 공유 문구(일반 곡이면 빈 문자열)
+func _daily_share_text() -> String:
+	if not _is_daily():
+		return ""
+	return DailyChart.share_text(str(_song.get("date_key", "")), _result, int(_save_summary.get("streak", 0)))
 
 func _show_result() -> void:
 	if _result_shown:
@@ -885,13 +989,16 @@ func _show_result() -> void:
 		"next_song_id": _next_song_id,
 		"next_title": _next_title,
 		"save_summary": _save_summary,
+		"origin": AppState.origin,
+		"custom_title": str(_song.get("title", "")),
+		"share_text": _daily_share_text(),
 	})
 	SettingsData.apply_text_scale(_result_panel)
 	if _practice:
 		Feel.sfx(&"reward", -8.0)
 	else:
 		Feel.result_stinger(int(_result.get("stars", 0)))
-	if int(_result.get("stars", 0)) >= 1 and not _practice:
+	if int(_result.get("stars", 0)) >= 1 and _mode == "normal" and not _is_custom:
 		_backdrop.tower_glow = 1.0
 		_tower_pulse = 1.0
 	_update_live_ui()
@@ -1041,20 +1148,32 @@ func _leave_stage() -> void:
 
 func _on_retry_pressed() -> void:
 	_leave_stage()
-	AppState.select_song(_song_id, _practice, true)
+	if _is_custom:
+		AppState.select_custom_song(_song, _mode, AppState.origin, true)
+	else:
+		AppState.select_song(_song_id, _practice, true, _mode)
 	Transition.change_scene(STAGE_SCENE, 0.18)
 
 func _on_next_pressed() -> void:
 	if _next_song_id.is_empty():
 		return
 	_leave_stage()
-	AppState.select_song(_next_song_id, false, false)
+	# 다음 곡은 항상 일반 모드로 시작한다(도전 모드는 곡별 개방이 필요하므로 결과 화면에 다음 곡 버튼이 없다).
+	AppState.select_song(_next_song_id, false, false, "normal")
 	Transition.change_scene(STAGE_SCENE, 0.32)
 
 func _on_select_pressed() -> void:
 	_leave_stage()
-	AppState.practice = _practice
-	Transition.change_scene(SONG_SELECT_SCENE, 0.32)
+	if _is_daily():
+		AppState.clear_custom()
+		Transition.change_scene(TITLE_SCENE, 0.3)
+	elif _is_compose():
+		AppState.clear_custom()
+		Transition.change_scene(COMPOSE_SCENE, 0.3)
+	else:
+		AppState.practice = _practice
+		AppState.mode = _mode
+		Transition.change_scene(SONG_SELECT_SCENE, 0.32)
 
 # ============================================================
 # 표시 도우미

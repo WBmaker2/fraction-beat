@@ -14,6 +14,9 @@ tests=(
   test_run_flow
   test_bypass
   test_ui_regression
+  test_challenge
+  test_daily
+  test_compose
 )
 fail=0
 for t in "${tests[@]}"; do

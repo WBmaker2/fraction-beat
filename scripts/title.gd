@@ -3,6 +3,8 @@ extends Control
 # 시작 → 곡 선택. 모달(도감·설정·크레딧·업데이트 내역)은 이 화면 위에 겹쳐 열린다.
 
 const SONG_SELECT_SCENE := "res://scenes/song_select.tscn"
+const STAGE_SCENE := "res://scenes/stage.tscn"
+const COMPOSE_SCENE := "res://scenes/compose.tscn"
 const SETTINGS_SCENE := preload("res://scenes/settings.tscn")
 const CREDITS_SCENE := preload("res://scenes/credits.tscn")
 const FRAME_W := 1280.0
@@ -19,12 +21,15 @@ var _frame: Control
 var _dore: Dore
 var _bubble_label: Label
 var _start_btn: Button
+var _daily_btn: Button
+var _compose_btn: Button
 var _book_btn: Button
 var _settings_btn: Button
 var _credits_btn: Button
 var _updates_btn: Button
 var _summary_label: Label
 var _stars_label: Label
+var _daily_status_label: Label
 var _settings_panel: Control
 var _credits_panel: Control
 var _recipe_book: RecipeBook
@@ -109,48 +114,68 @@ func _build_ui() -> void:
 	_frame.add_child(tagline)
 
 	# --- 메뉴 버튼 ---
-	_start_btn = UiKit.make_button("시작", true, 32, Vector2(360, 70))
+	_start_btn = UiKit.make_button("시작", true, 32, Vector2(360, 64))
 	_start_btn.name = "StartButton"
-	_start_btn.position = Vector2(74, 388)
-	_start_btn.size = Vector2(360, 70)
+	_start_btn.position = Vector2(74, 378)
+	_start_btn.size = Vector2(360, 64)
 	_start_btn.pressed.connect(_on_start_pressed)
 	_frame.add_child(_start_btn)
 	UiKit.add_pulse(_start_btn)
 
-	_book_btn = UiKit.make_button("마디 도감", false, 20, Vector2(174, 50))
+	# 오늘의 박자(데일리) — 매일 바뀌는 5마디 챌린지
+	_daily_btn = UiKit.make_button("오늘의 박자  →", false, 23, Vector2(360, 52))
+	_daily_btn.name = "DailyButton"
+	_daily_btn.position = Vector2(74, 452)
+	_daily_btn.size = Vector2(360, 52)
+	_daily_btn.pressed.connect(_on_daily_pressed)
+	_frame.add_child(_daily_btn)
+
+	# 작은 메뉴 2줄 × 3칸 (악보 만들기·마디 도감·설정 / 크레딧·업데이트 내역)
+	_compose_btn = UiKit.make_button("악보 만들기", false, 18, Vector2(150, 44))
+	_compose_btn.name = "ComposeButton"
+	_compose_btn.position = Vector2(74, 516)
+	_compose_btn.size = Vector2(150, 44)
+	_compose_btn.pressed.connect(_on_compose_pressed)
+	_frame.add_child(_compose_btn)
+	_book_btn = UiKit.make_button("마디 도감", false, 18, Vector2(150, 44))
 	_book_btn.name = "RecipeBookButton"
-	_book_btn.position = Vector2(74, 476)
-	_book_btn.size = Vector2(174, 50)
+	_book_btn.position = Vector2(232, 516)
+	_book_btn.size = Vector2(150, 44)
 	_book_btn.pressed.connect(_on_book_pressed)
 	_frame.add_child(_book_btn)
-	_settings_btn = UiKit.make_button("설정", false, 20, Vector2(174, 50))
+	_settings_btn = UiKit.make_button("설정", false, 18, Vector2(150, 44))
 	_settings_btn.name = "SettingsButton"
-	_settings_btn.position = Vector2(260, 476)
-	_settings_btn.size = Vector2(174, 50)
+	_settings_btn.position = Vector2(390, 516)
+	_settings_btn.size = Vector2(150, 44)
 	_settings_btn.pressed.connect(_on_settings_pressed)
 	_frame.add_child(_settings_btn)
-	_credits_btn = UiKit.make_button("크레딧", false, 20, Vector2(174, 50))
+	_credits_btn = UiKit.make_button("크레딧", false, 18, Vector2(150, 44))
 	_credits_btn.name = "CreditsButton"
-	_credits_btn.position = Vector2(74, 536)
-	_credits_btn.size = Vector2(174, 50)
+	_credits_btn.position = Vector2(74, 568)
+	_credits_btn.size = Vector2(150, 44)
 	_credits_btn.pressed.connect(_on_credits_pressed)
 	_frame.add_child(_credits_btn)
-	_updates_btn = UiKit.make_button("업데이트 내역", false, 20, Vector2(174, 50))
+	_updates_btn = UiKit.make_button("업데이트 내역", false, 17, Vector2(150, 44))
 	_updates_btn.name = "UpdatesButton"
-	_updates_btn.position = Vector2(260, 536)
-	_updates_btn.size = Vector2(174, 50)
+	_updates_btn.position = Vector2(232, 568)
+	_updates_btn.size = Vector2(150, 44)
 	_updates_btn.pressed.connect(_on_updates_pressed)
 	_frame.add_child(_updates_btn)
 
 	# --- 진행 요약 ---
 	_stars_label = UiKit.make_label("", 22, UiKit.GOLD)
-	_stars_label.position = Vector2(74, 600)
+	_stars_label.position = Vector2(74, 620)
 	_stars_label.size = Vector2(660, 30)
 	_frame.add_child(_stars_label)
-	_summary_label = UiKit.make_label("", 18, UiKit.SOFT_TEXT)
-	_summary_label.position = Vector2(74, 632)
-	_summary_label.size = Vector2(700, 26)
+	_summary_label = UiKit.make_label("", 17, UiKit.SOFT_TEXT)
+	_summary_label.position = Vector2(74, 648)
+	_summary_label.size = Vector2(900, 24)
 	_frame.add_child(_summary_label)
+	_daily_status_label = UiKit.make_label("", 16, Color("c9b4ff"))
+	_daily_status_label.name = "DailyStatusLabel"
+	_daily_status_label.position = Vector2(74, 672)
+	_daily_status_label.size = Vector2(1000, 24)
+	_frame.add_child(_daily_status_label)
 
 	# --- 도레 + 말풍선 ---
 	_dore = Dore.new()
@@ -191,6 +216,22 @@ func _refresh_summary() -> void:
 	_stars_label.text = "모은 별  %d / %d" % [total_stars, max_stars]
 	_summary_label.text = "발견한 마디 %d / %d  ·  클리어한 곡 %d / %d  ·  기록은 이 기기에만 저장돼요" % [total_found, total_measures, cleared_songs, db.songs.size()]
 	_backdrop.tower_glow = clampf(0.72 + 0.07 * float(cleared_songs) + 0.1 * (float(total_stars) / float(maxi(1, max_stars))), 0.0, 1.0)
+	_refresh_daily_ui()
+
+func _refresh_daily_ui() -> void:
+	var today := DailyChart.today_key()
+	var theme := DailyChart.theme_for(today)
+	if _daily_btn != null:
+		_daily_btn.text = "오늘의 박자 · %s  →" % theme
+	if _daily_status_label == null:
+		return
+	var best: Dictionary = SaveGame.daily_best(today)
+	var streak: int = int(SaveGame.current_streak(today))
+	var today_txt := "아직 안 했어요"
+	if not best.is_empty() and int(best.get("plays", 0)) > 0:
+		var st := clampi(int(best.get("best_stars", 0)), 0, 3)
+		today_txt = "%s %.1f%%" % [UiKit.stars_text(st), float(best.get("best_accuracy", 0.0))]
+	_daily_status_label.text = "오늘의 박자 · %s · %s · 연속 %d일" % [DailyChart.display_date(today), today_txt, streak]
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -211,6 +252,22 @@ func _on_start_pressed() -> void:
 	if has_node("/root/Feel"):
 		Feel.sfx(&"button_click", -4.0)
 	Transition.change_scene(SONG_SELECT_SCENE)
+
+## 오늘의 박자: 오늘 날짜 시드로 만든 5마디를 바로 무대에서 시작한다(별·해금과 분리 기록).
+func _on_daily_pressed() -> void:
+	var song := DailyChart.build(DailyChart.today_key())
+	if song.is_empty():
+		return
+	if has_node("/root/Feel"):
+		Feel.sfx(&"button_click", -4.0)
+	AppState.select_custom_song(song, "normal", "daily", false)
+	Transition.change_scene(STAGE_SCENE, 0.34)
+
+func _on_compose_pressed() -> void:
+	if has_node("/root/Feel"):
+		Feel.sfx(&"button_click", -4.0)
+	AppState.clear_custom()
+	Transition.change_scene(COMPOSE_SCENE, 0.3)
 
 func _on_book_pressed() -> void:
 	_last_trigger = _book_btn

@@ -1,5 +1,44 @@
 # 변경 이력 (CHANGELOG)
 
+## v2.0.0 — 2026-12-18 (시계탑 대확장: 12곡·도전 모드·오늘의 박자·악보 공방)
+
+### 추가 — 콘텐츠 (4곡 → 12곡, 3장 × 4곡, 192마디)
+- **2장 「빠르게, 더 촘촘하게」:** 5곡 질주하는 반달(grid 4, 2.0초·120 BPM) · 6곡 여섯 조각 왈츠(grid 6, 2.4초·75 BPM 3박, 빈칸 1개) · 7곡 촘촘한 여덟 조각(grid 8, 2.25초·106.67 BPM, 20마디, 3/8·5/8) · 8곡 빈칸 대행진(grid 24, 2.4초·100 BPM, 빈칸 7개, 7/12 포함)
+- **3장 「새로운 분모」:** 9곡 다섯 조각 별자리(grid 10, 1/5·1/10·1/2) · 10곡 스무 조각 시계(grid 20, 1/4·1/5·1/10·1/20·2/5·3/10, 빈칸 2개) · 11곡 열두 조각 성당(grid 12, 1/3·1/4·1/6·1/12·5/12, 빈칸 3개) · 12곡 시계탑의 마지막 종(grid 60, 분모 2·3·4·5·6·10·12·15·20·30 혼합, 빈칸 6개 — 11/20·19/30 등, 20마디)
+- **곡별 새 음악 스타일 8종 + 반주 루프 5종**(`tools/gen_music.py`): `daily_loop`(20초)과 `loop_march`·`loop_clock`·`loop_star`·`loop_bell`(각 10초). 12곡 OGG 합계 약 2.13MB.
+
+### 추가 — 모드
+- **도전 모드:** 곡 선택 토글 3단(일반·연습·도전). 일반 모드 ★1 이상 클리어한 곡만 개방, 1.25배속(`SongFlow`/`SongClock`/Conductor `pitch_scale`)·Teach 고스트 없음·말풍선 힌트 없음·다음 마디 미리보기 없음. 기록은 `songs[id].challenge`(도전 별·정확도·콤보·풀콤보·클리어)에 분리 저장, 도전 결과로 해금·도감·일반 기록을 바꾸지 않음. 결과 제목 "도전 완료!"·다음 곡 버튼 없음.
+- **오늘의 박자(데일리):** `scripts/daily_chart.gd`(DailyChart) — 날짜(YYYY-MM-DD) 시드로 매일 같은 5마디 생성(grid 24·2.5초·96 BPM), 요일별 주제 7종(월~일), 금요일은 빈칸 3마디. `daily_loop.ogg` 반주. 타이틀에 오늘의 박자 버튼·상태 라벨(오늘 주제·오늘 기록·연속 일수). `SaveGame.record_daily`로 날짜별 최고 기록·연속 일수 저장(별·해금·도감과 분리), 결과 화면에 "결과 복사"(공유 문구 클립보드) 버튼.
+- **악보 공방:** `scenes/compose.tscn`·`scripts/compose.gd`·`compose_model.gd`(ComposeModel)·`compose_ruler.gd`(ComposeRuler)·`custom_chart_db.gd`(CustomChartDB, `user://fraction_beat_custom.json`, 최대 30개)·`chart_codec.gd`(ChartCodec, `FB1-` base64url 코드). 격자 4·6·8·10·12·24칸, 조각 팔레트(격자 약수 분모), 실시간 수직선, 남은 양 표시, 빈칸 ? 확정, 마디 최대 8개·조각 최대 8개, 반주 4종 선택, 보관함(연주·불러오기·코드 복사·삭제·코드로 가져오기), 연주 시 연습 성격(`mode "practice"`, `origin "compose"`)으로 캠페인 기록 불변. 연주 후 돌아오면 `AppState.compose_reopen_id`로 그 악보를 다시 연다.
+
+### 변경 — 데이터·구조
+- `data/songs.json` v2: `chapters`(3장), 곡별 `chapter`·`style`·`sample_measure` 추가.
+- `scripts/chart_db.gd`: 허용 격자 목록(4·6·8·10·12·20·24·60), `bar_seconds` 1.9~3.0초, `bpm·bar_seconds·beats_per_measure` 정합성(오차 0.03초), `count_in_beats` 1~8, `style`·`audio`·`sample_measure` 검증, 챕터 소속·`requires` 순서 검증, 챕터 헬퍼(`first_song_id`·`get_chapter`·`chapter_songs`·`songs_of`·`song_number`).
+- `scripts/save_game.gd`: **세이브 v2** — `songs[id].challenge`, `daily`(best·last_date·streak) 추가, v1 → v2 자동 마이그레이션(기존 기록 보존, 파일 재저장), `is_unlocked` 첫 곡 하드코딩 제거(데이터의 첫 곡 기준), `is_challenge_unlocked`·`get_challenge`·`record_daily`·`daily_best`·`current_streak`·`daily_total_days` 추가.
+- `scripts/song_flow.gd`: `mode`("normal"|"practice"|"challenge")·`challenge` 추가, 도전 시 속도 1.25·Teach 0, 결과에 `mode`·`challenge` 포함.
+- `scripts/app_state.gd`: `mode`, `custom_song`, `origin`, `compose_reopen_id`, `select_custom_song`, `clear_custom`, `mode_label`.
+- `scripts/stage.gd`: 모드 3종·커스텀 곡(오늘의 박자·악보 공방) 처리, `_is_daily()`·`_is_compose()`, 도전 시 미리보기·말풍선 힌트 끔, 루프 오디오(`loop_audio`), 일별 저장·공유 문구, 결과 버튼 동선(타이틀/악보 공방/다시 하기).
+- `scripts/song_select.gd`: 장 탭 UI(Q/E·[·] 단축키 포함), 3단 모드 토글, 도전 잠금 안내·배지, 카드 미리보기는 `sample_measure` 사용, 잠금 라벨 잘림 수정.
+- `scripts/result_panel.gd`: 도전/오늘의 박자/악보 공방 제목·안내·한 줄 평·버튼(타이틀로/악보 공방으로/다시 연주하기/결과 복사), 빈칸 풀이가 많아도 720px 안에 들어오도록 세로 간격·별·정확도 크기 조정.
+- `scripts/title.gd`: 새 메뉴 배치(시작·오늘의 박자·악보 만들기·마디 도감·설정·크레딧·업데이트 내역)와 오늘의 박자 상태 라벨.
+- `tools/gen_music.py`: 스타일 기반 편곡(`SONG_STYLE` 키 = `style` 필드), sha256 고정 시드(재실행 시 디코딩 PCM 동일), 출력 경로를 `audio` 필드에서 도출, 새 드럼·베이스 패턴, 반주 루프 생성(`LOOP_DEFS`), 플랫 표기(`Bb`) 지원.
+- `scripts/credits_panel.gd`·`data/updates.json`·`CREDITS.md`·`README.md`: 12곡·새 모드·배포 기록 반영.
+
+### 수정
+- 도전 모드/악보 공방에서 모드 안내 칩이 길어 잘리던 문제(폭 606px로 확장).
+- 악보 공방 카드 잠금 문구가 카드 아래로 잘리던 문제(아이콘·라벨 위치 조정).
+- 모드별 결과 화면 분기 우선순위(오늘의 박자·악보 공방이 연습/도전 문구보다 먼저).
+
+### 테스트·검증
+- headless 테스트 **11개 스위트 1,978개 통과**: frac 90 · chart_db 383 · judge_rules 190 · song_clock 56 · save_game 208 · run_flow 181 · bypass 200 · ui_regression 127 · challenge 73 · daily 214 · compose 256.
+- `test_bypass`: 12곡 모두 정상 플레이 100%·★★★·빈칸 첫 도전 성공, 모든 눈금 두드리기·무작위 두드리기 모두 별 0개(5곡은 4조각 마디 2개를 2조각 마디로 바꿔 모든 눈금 두드리기 64.4%로 차단).
+- 웹 빌드: `index.pck` 3.54MB(3,543.1KB) · gzip 전체 12.13MB(이전 목표 10.5MB → 12곡 기준 4MB/12.5MB로 재설정).
+- ego-browser(로컬 빌드): 타이틀(v1 세이브가 v2 화면에서 별 3/36·도감 12/192로 유지), 장 탭·도전 모드 토글·2장 잠금 안내, 도전 무대, 오늘의 박자 배너→무대→결과(빈칸 3개 풀이·연속 1일), 악보 공방 작성→저장→보관함→연주 무대 확인.
+
+### 알려진 한계 (남은 일)
+- 실제 학생 플레이테스트(3~5명)·새 곡 난이도(특히 120 BPM 5곡)·사람의 손으로 12곡 완주·소리 청취·태블릿 터치 확인은 미실시.
+
 ## v1.0.0 배포 — 2026-12-18 (GitHub Pages)
 
 ### 배포

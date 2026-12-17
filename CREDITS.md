@@ -34,9 +34,9 @@
 ## 직접 만든 요소
 
 - 별빛 시계탑 배경, 수직선 눈금자, 별북, 리듬 요정 도레, 결과·설정·도감·크레딧 UI — 코드 벡터 드로잉(GDScript `_draw`)
-- 오리지널 8비트 4곡(반달 행진·셋잇단 별빛·여덟 조각 시계·리듬 대행진)과 타이틀 테마 — `tools/gen_music.py` 오프라인 합성(OGG)
+- 오리지널 8비트 12곡(1장: 반달 행진·셋잇단 별빛·여덟 조각 시계·리듬 대행진 / 2장: 질주하는 반달·여섯 조각 왈츠·촘촘한 여덟 조각·빈칸 대행진 / 3장: 다섯 조각 별자리·스무 조각 시계·열두 조각 성당·시계탑의 마지막 종), 타이틀 테마, 반주 루프 5종(`daily_loop`·`loop_march`·`loop_clock`·`loop_star`·`loop_bell`) — `tools/gen_music.py` 오프라인 합성(OGG, 22050Hz 모노)
 - 효과음 6종 — gdfxr로 생성(`tools/gen_sfx.gd`) 후 OGG 변환
-- 4곡 악보·마디 도감 데이터 `data/songs.json`, 업데이트 내역 `data/updates.json`
+- 12곡 악보·마디 도감 데이터 `data/songs.json`, 업데이트 내역 `data/updates.json` (사용자가 악보 공방에서 만든 내 악보는 기기 안 `user://fraction_beat_custom.json`에만 저장)
 - 모든 디자인 문서(`docs/`)
 
 ## 라이선스 안내

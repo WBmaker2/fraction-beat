@@ -51,7 +51,7 @@ func _ready() -> void:
 	add_child(_panel)
 	_box = VBoxContainer.new()
 	_box.name = "ResultBox"
-	_box.add_theme_constant_override("separation", 6)
+	_box.add_theme_constant_override("separation", 4)
 	_panel.add_child(_box)
 
 func is_open() -> bool:
@@ -76,10 +76,15 @@ func open(result: Dictionary, context: Dictionary = {}) -> void:
 	_next_btn = null
 	_select_btn = null
 	var practice: bool = bool(result.get("practice", false))
+	var challenge: bool = bool(result.get("challenge", false)) or str(result.get("mode", "")) == "challenge"
+	var origin: String = str(context.get("origin", ""))
+	var is_daily: bool = origin == "daily"
+	var is_compose: bool = origin == "compose"
+	var custom_result: bool = is_daily or is_compose
 	var stars: int = int(result.get("stars", 0))
 	var accuracy: float = float(result.get("accuracy", 0.0))
 	var cleared: bool = bool(result.get("cleared", false))
-	var song_title: String = str(result.get("title", ""))
+	var song_title: String = str(result.get("title", context.get("custom_title", "")))
 	var save_summary: Dictionary = context.get("save_summary", {})
 	var next_song_id: String = str(context.get("next_song_id", ""))
 	var next_title: String = str(context.get("next_title", ""))
@@ -89,7 +94,21 @@ func open(result: Dictionary, context: Dictionary = {}) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
 	_box.add_child(head)
-	var title_lbl := UiKit.make_label("연습 완료!" if practice else "곡 완료!", 36, UiKit.GOLD if not practice else Color("c9b4ff"))
+	var title_text := "곡 완료!"
+	var title_color: Color = UiKit.GOLD
+	if is_daily:
+		title_text = "오늘의 박자 완료!"
+		title_color = UiKit.MINT
+	elif is_compose:
+		title_text = "악보 공방 완료!"
+		title_color = UiKit.GOLD
+	elif practice:
+		title_text = "연습 완료!"
+		title_color = Color("c9b4ff")
+	elif challenge:
+		title_text = "도전 완료!"
+		title_color = Color("ffb37a")
+	var title_lbl := UiKit.make_label(title_text, 36, title_color)
 	head.add_child(title_lbl)
 	var hsp := Control.new()
 	hsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -98,40 +117,80 @@ func open(result: Dictionary, context: Dictionary = {}) -> void:
 	sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(sub)
 
-	if practice:
+	if is_daily:
+		var streak_n: int = int(save_summary.get("streak", 0))
+		_box.add_child(_wrap_label("오늘의 박자 결과 — 연속 %d일 · 별·해금과 따로 기록돼요" % streak_n, 20, UiKit.MINT))
+	elif is_compose:
+		_box.add_child(_wrap_label("내가 만든 악보예요 — 연습 기록만 남고 별·해금에는 반영되지 않아요", 20, Color("c9b4ff")))
+	elif practice:
 		_box.add_child(_wrap_label("연습 모드 결과 — 별·해금·기록에는 반영되지 않아요", 20, Color("c9b4ff")))
+	elif challenge:
+		_box.add_child(_wrap_label("도전 모드 결과 — 1.25배속 · 가이드 없음 · 도전 기록에만 반영돼요", 20, Color("ffb37a")))
 
-	# 2) 별 3개 (팝)
+	# 2) 별 3개 (팝) — 연습 모드는 빈 별, 악보 공방(연습 성격)은 이번 연주 별을 보여 준다
+	var practice_stars_only: bool = practice and not custom_result
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	star_row.add_theme_constant_override("separation", 26)
 	_box.add_child(star_row)
-	var shown_stars: int = 0 if practice else stars
+	var shown_stars: int = 0 if practice_stars_only else stars
 	for i in range(3):
 		var filled: bool = i < shown_stars
 		var sl := Label.new()
-		if practice:
+		if practice_stars_only:
 			sl.text = "☆"
 			sl.add_theme_color_override("font_color", Color("6f76a0"))
 		else:
 			sl.text = "★" if filled else "☆"
-			sl.add_theme_color_override("font_color", UiKit.GOLD if filled else Color("566090"))
-		sl.add_theme_font_size_override("font_size", 64)
+			var filled_col: Color = Color("ffb37a") if challenge else UiKit.GOLD
+			sl.add_theme_color_override("font_color", filled_col if filled else Color("566090"))
+		sl.add_theme_font_size_override("font_size", 54)
 		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		sl.custom_minimum_size = Vector2(76, 74)
+		sl.custom_minimum_size = Vector2(64, 58)
 		star_row.add_child(sl)
 		_star_labels.append({"label": sl, "filled": filled})
 
 	# 3) 정확도 + 한 줄 평
-	var acc_lbl := UiKit.make_label("정확도 %.1f%%" % accuracy, 42, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
+	var acc_lbl := UiKit.make_label("정확도 %.1f%%" % accuracy, 38, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
 	acc_lbl.name = "AccuracyLabel"
 	_box.add_child(acc_lbl)
 	var verdict_text := ""
 	var verdict_col := UiKit.GOLD
-	if practice:
+	if is_compose:
+		if cleared:
+			verdict_text = "악보 연주 성공! 정확도 %.1f%%" % accuracy
+			verdict_col = UiKit.MINT
+		else:
+			verdict_text = "아쉬워요! 다시 연주해 봐요 — 정확도 70% 이상이면 성공이에요!"
+			verdict_col = Color("ff9a8a")
+	elif is_daily:
+		if cleared:
+			var daily_blanks: Array = result.get("blank_first_try", [])
+			var daily_ok := 0
+			for b in daily_blanks:
+				if bool((b as Dictionary).get("first_try", false)):
+					daily_ok += 1
+			verdict_text = "오늘의 박자 성공! 별 %d개" % stars
+			if not daily_blanks.is_empty():
+				verdict_text += " · 빈칸 %d/%d 첫 도전 성공" % [daily_ok, daily_blanks.size()]
+			verdict_col = UiKit.MINT
+		else:
+			verdict_text = "아쉬워요! 오늘의 박자에 다시 도전해 봐요 — 정확도 70% 이상이면 성공이에요!"
+			verdict_col = Color("ff9a8a")
+	elif practice:
 		verdict_text = "연습 결과예요. 별과 기록은 일반 모드에서 남겨요!"
 		verdict_col = Color("c9b4ff")
+	elif challenge:
+		if cleared:
+			if bool(save_summary.get("new_best_stars", false)):
+				verdict_text = "도전 성공! 별 %d개 — 도전 최고 기록을 세웠어요!" % stars
+			else:
+				verdict_text = "도전 성공! 별 %d개 — 도전 기록에 남았어요!" % stars
+			verdict_col = Color("ffb37a")
+		else:
+			verdict_text = "아쉬워요! 다시 도전 — 정확도 70% 이상이면 도전 성공이에요!"
+			verdict_col = Color("ff9a8a")
 	elif cleared:
 		if not next_song_id.is_empty() and str(save_summary.get("new_unlock", "")) != "":
 			verdict_text = "클리어! 다음 곡 「%s」이(가) 열렸어요!" % next_title
@@ -197,7 +256,7 @@ func open(result: Dictionary, context: Dictionary = {}) -> void:
 			var ok_try: bool = bool(bd.get("first_try", false))
 			var tail := "첫 도전 성공!" if ok_try else "다음엔 첫 도전에 맞혀 봐요!"
 			var line_text := "%d마디: ? = %s — %s · %s" % [m_idx, str(bd.get("answer", "")), str(bd.get("recipe_spaced", "")), tail]
-			_box.add_child(_wrap_label(line_text, 19, UiKit.CREAM if ok_try else UiKit.SOFT_TEXT, HORIZONTAL_ALIGNMENT_LEFT))
+			_box.add_child(_wrap_label(line_text, 18, UiKit.CREAM if ok_try else UiKit.SOFT_TEXT, HORIZONTAL_ALIGNMENT_LEFT))
 
 	# 7) 버튼
 	var spacer2 := Control.new()
@@ -208,22 +267,38 @@ func open(result: Dictionary, context: Dictionary = {}) -> void:
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 16)
 	_box.add_child(btn_row)
-	_select_btn = UiKit.make_button("곡 선택", false, 22, Vector2(160, 56))
+	var select_label := "곡 선택"
+	if is_daily:
+		select_label = "타이틀로"
+	elif is_compose:
+		select_label = "악보 공방으로"
+	_select_btn = UiKit.make_button(select_label, false, 22, Vector2(180, 56))
 	_select_btn.name = "SelectButton"
 	_select_btn.pressed.connect(func(): select_pressed.emit())
 	btn_row.add_child(_select_btn)
-	_retry_btn = UiKit.make_button("다시 하기", true, 24, Vector2(210, 60))
+	var retry_label := "다시 연주하기" if is_compose else "다시 하기"
+	_retry_btn = UiKit.make_button(retry_label, true, 24, Vector2(230 if is_compose else 210, 60))
 	_retry_btn.name = "RetryButton"
 	_retry_btn.pressed.connect(func(): retry_pressed.emit())
 	btn_row.add_child(_retry_btn)
 	UiKit.add_pulse(_retry_btn)
-	var show_next: bool = not practice and cleared and not next_song_id.is_empty()
+	var show_next: bool = not practice and not challenge and not custom_result and cleared and not next_song_id.is_empty()
 	if show_next:
 		_next_btn = UiKit.make_button("다음 곡: %s" % next_title, true, 21, Vector2(280, 60))
 		_next_btn.name = "NextButton"
 		_next_btn.pressed.connect(func(): next_pressed.emit())
 		btn_row.add_child(_next_btn)
 		UiKit.add_pulse(_next_btn)
+	if is_daily:
+		var copy_btn := UiKit.make_button("결과 복사", false, 21, Vector2(170, 56))
+		copy_btn.name = "CopyButton"
+		var share_text := str(context.get("share_text", ""))
+		copy_btn.pressed.connect(func():
+			if not share_text.is_empty():
+				DisplayServer.clipboard_set(share_text)
+				copy_btn.text = "복사했어요!"
+		)
+		btn_row.add_child(copy_btn)
 
 	# 텍스트 배율 적용 + 결과에 맞는 색
 	SettingsData.apply_text_scale(_box)
@@ -246,7 +321,7 @@ func open(result: Dictionary, context: Dictionary = {}) -> void:
 			var sl3: Label = entry["label"]
 			sl3.modulate.a = 0.0
 			sl3.scale = Vector2(0.2, 0.2)
-			sl3.pivot_offset = Vector2(38, 37)
+			sl3.pivot_offset = Vector2(32, 29)
 			var st := create_tween()
 			st.tween_interval(0.2 + 0.15 * float(i))
 			st.tween_callback(func(): sl3.modulate.a = 1.0)

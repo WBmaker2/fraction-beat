@@ -1,15 +1,24 @@
 # scripts/chart_db.gd — songs.json 로더·검증기 (class_name ChartDB)
-# 4곡 악보(레시피·빈칸 ?·격자·눈금 라벨)를 읽고, 합=1·분모가 grid_n의 약수·? 1개 이하·
+# 곡 악보(레시피·빈칸 ?·격자·눈금 라벨·챕터·음악 스타일)를 읽고, 합=1·분모가 grid_n의 약수·? 1개 이하·
 # 빈칸의 해가 양수이고 격자에 맞는지 검증한다. 불량 곡은 push_warning 후 건너뛴다.
+# v2(2026-12-18): chapters(곡 선택 탭), chapter·style·sample_measure 필드, bpm↔bar_seconds 정합성,
+#   허용 격자 목록·bar_seconds 범위·count_in_beats 범위·requires 존재/순서 검증 추가.
 class_name ChartDB
 extends RefCounted
 
 const DEFAULT_PATH := "res://data/songs.json"
 const MIN_PIECES := 1
 const MAX_PIECES := 8
+const ALLOWED_GRIDS := [4, 6, 8, 10, 12, 20, 24, 60]
+const BAR_SECONDS_MIN := 1.9
+const BAR_SECONDS_MAX := 3.0
+const BAR_BPM_TOLERANCE := 0.03
+const MAX_COUNT_IN_BEATS := 8
+const DEFAULT_STYLE := "march4"
 
-var version: int = 1
+var version: int = 2
 var bar_seconds: float = 2.5
+var chapters: Array[Dictionary] = []
 var songs: Array[Dictionary] = []
 var errors: Array[String] = []
 
@@ -21,6 +30,7 @@ static func load_from_file(path: String = DEFAULT_PATH) -> ChartDB:
 func _load_file(path: String) -> void:
 	errors = []
 	songs = []
+	chapters = []
 	if not FileAccess.file_exists(path):
 		_record_error("파일이 없습니다: %s" % path)
 		return
@@ -36,11 +46,32 @@ func _load_file(path: String) -> void:
 	var data: Dictionary = parsed
 	version = int(data.get("version", 1))
 	bar_seconds = float(data.get("bar_seconds", 2.5))
+	var raw_chapters: Variant = data.get("chapters", [])
+	var chapter_ids: Dictionary = {}
+	if typeof(raw_chapters) != TYPE_ARRAY:
+		_record_error("chapters 항목이 배열이 아닙니다")
+	else:
+		for raw_ch in (raw_chapters as Array):
+			if typeof(raw_ch) != TYPE_DICTIONARY:
+				_record_error("챕터 항목이 객체가 아닙니다")
+				continue
+			var ch: Dictionary = raw_ch
+			var cid: String = str(ch.get("id", "")).strip_edges()
+			var ctitle: String = str(ch.get("title", "")).strip_edges()
+			if cid.is_empty() or ctitle.is_empty():
+				_record_error("챕터 id·title이 비어 있습니다")
+				continue
+			if chapter_ids.has(cid):
+				_record_error("챕터 id가 중복됩니다: %s" % cid)
+				continue
+			chapter_ids[cid] = true
+			chapters.append({"id": cid, "title": ctitle, "subtitle": str(ch.get("subtitle", ""))})
 	var raw_songs: Variant = data.get("songs", [])
 	if typeof(raw_songs) != TYPE_ARRAY:
 		_record_error("songs 항목이 배열이 아닙니다")
 		return
 	var seen_ids: Dictionary = {}
+	var ordered_ids: Array[String] = []
 	for raw in (raw_songs as Array):
 		if typeof(raw) != TYPE_DICTIONARY:
 			_record_error("곡 항목이 객체가 아닙니다")
@@ -55,7 +86,22 @@ func _load_file(path: String) -> void:
 		if seen_ids.has(sid):
 			_record_error("%s: 곡 id가 중복됩니다" % sid)
 			continue
+		# 챕터 소속: chapters가 정의되어 있으면 모든 곡이 정의된 챕터에 속해야 한다
+		var song_chapter: String = str(song.get("chapter", ""))
+		if not chapter_ids.is_empty() and not chapter_ids.has(song_chapter):
+			_record_error("%s: chapter '%s'가 chapters에 없습니다" % [sid, song_chapter])
+			continue
+		# requires: 비어 있는 첫 곡 외에는 앞에 로드된 곡 id여야 한다
+		var req: String = str(song.get("requires", ""))
+		if ordered_ids.is_empty():
+			if not req.is_empty():
+				_record_error("%s: 첫 곡의 requires는 비어 있어야 합니다 ('%s')" % [sid, req])
+				continue
+		elif not req.is_empty() and not seen_ids.has(req):
+			_record_error("%s: requires '%s'가 앞선 곡에 없습니다" % [sid, req])
+			continue
 		seen_ids[sid] = true
+		ordered_ids.append(sid)
 		songs.append(song)
 
 func _record_error(message: String) -> void:
@@ -76,12 +122,14 @@ static func validate_song(raw: Dictionary, bar_default: float = 2.5) -> Dictiona
 		errs.append("title이 비어 있습니다")
 
 	var grid_n: int = _as_int(raw.get("grid_n", 0), 0)
-	if grid_n < 2:
-		errs.append("grid_n은 2 이상이어야 합니다 (현재 %d)" % grid_n)
+	if not ALLOWED_GRIDS.has(grid_n):
+		errs.append("grid_n %d은(는) 허용 격자 %s에 없습니다" % [grid_n, str(ALLOWED_GRIDS)])
 
 	var bar: float = _as_float(raw.get("bar_seconds", bar_default), -1.0)
 	if bar <= 0.0:
 		errs.append("bar_seconds는 양수여야 합니다")
+	elif bar < BAR_SECONDS_MIN or bar > BAR_SECONDS_MAX:
+		errs.append("bar_seconds %.3f가 허용 범위 %.1f~%.1f초를 벗어났습니다" % [bar, BAR_SECONDS_MIN, BAR_SECONDS_MAX])
 
 	var bpm: float = _as_float(raw.get("bpm", 0.0), 0.0)
 	if bpm <= 0.0:
@@ -91,13 +139,29 @@ static func validate_song(raw: Dictionary, bar_default: float = 2.5) -> Dictiona
 	if beats_per_measure < 1:
 		errs.append("beats_per_measure는 1 이상이어야 합니다")
 
+	# bpm·박자 수·마디 길이 정합성: bar_seconds ≈ 60 / bpm × beats_per_measure
+	if bpm > 0.0 and beats_per_measure >= 1 and bar > 0.0:
+		var expected_bar := 60.0 / bpm * float(beats_per_measure)
+		if absf(bar - expected_bar) > BAR_BPM_TOLERANCE:
+			errs.append("bpm %.3f·%d박이면 bar_seconds는 %.3f초여야 합니다 (현재 %.3f초)" % [bpm, beats_per_measure, expected_bar, bar])
+
 	var count_in_beats: int = _as_int(raw.get("count_in_beats", 4), 0)
-	if count_in_beats < 0:
-		errs.append("count_in_beats는 0 이상이어야 합니다")
+	if count_in_beats < 1 or count_in_beats > MAX_COUNT_IN_BEATS:
+		errs.append("count_in_beats는 1~%d 범위여야 합니다 (현재 %d)" % [MAX_COUNT_IN_BEATS, count_in_beats])
 
 	var teach_guide_bars: int = _as_int(raw.get("teach_guide_bars", 0), 0)
 	if teach_guide_bars < 0:
 		errs.append("teach_guide_bars는 0 이상이어야 합니다")
+
+	var audio_path: String = str(raw.get("audio", "")).strip_edges()
+	if audio_path.is_empty():
+		errs.append("audio 경로가 비어 있습니다")
+	var style_name: String = str(raw.get("style", DEFAULT_STYLE)).strip_edges()
+	if style_name.is_empty():
+		errs.append("style이 비어 있습니다")
+	var sample_measure: int = _as_int(raw.get("sample_measure", 0), 0)
+	if sample_measure < 0:
+		errs.append("sample_measure는 0 이상이어야 합니다")
 
 	var show_ticks: bool = bool(raw.get("show_ticks", true))
 	var tick_labels: Array = []
@@ -141,6 +205,8 @@ static func validate_song(raw: Dictionary, bar_default: float = 2.5) -> Dictiona
 			measures.append(normalized)
 			m_idx += 1
 
+	if sample_measure >= measures.size() and not measures.is_empty():
+		sample_measure = 0
 	if not errs.is_empty():
 		return {"ok": false, "errors": errs, "song": {}}
 
@@ -149,6 +215,9 @@ static func validate_song(raw: Dictionary, bar_default: float = 2.5) -> Dictiona
 		"title": title,
 		"subtitle": str(raw.get("subtitle", "")),
 		"concept": str(raw.get("concept", "")),
+		"chapter": str(raw.get("chapter", "")).strip_edges(),
+		"style": style_name,
+		"sample_measure": sample_measure,
 		"grid_n": grid_n,
 		"bar_seconds": bar,
 		"bpm": bpm,
@@ -162,7 +231,7 @@ static func validate_song(raw: Dictionary, bar_default: float = 2.5) -> Dictiona
 		"intro_line": str(raw.get("intro_line", "")),
 		"guide_line": str(raw.get("guide_line", "")),
 		"blank_hint": str(raw.get("blank_hint", "?는 1에서 아는 조각을 뺀 것!")),
-		"audio": str(raw.get("audio", "")),
+		"audio": audio_path,
 		"measures": measures,
 	}
 	return {"ok": true, "errors": [], "song": song}
@@ -299,6 +368,54 @@ func total_measures() -> int:
 	for song in songs:
 		total += (song["measures"] as Array).size()
 	return total
+
+# --- 챕터 ---
+
+func first_song_id() -> String:
+	if songs.is_empty():
+		return ""
+	return str(songs[0]["id"])
+
+func get_chapter(chapter_id: String) -> Dictionary:
+	for ch in chapters:
+		if str(ch["id"]) == chapter_id:
+			return ch
+	return {}
+
+func chapter_index(chapter_id: String) -> int:
+	for i in range(chapters.size()):
+		if str(chapters[i]["id"]) == chapter_id:
+			return i
+	return -1
+
+func chapter_ids() -> Array[String]:
+	var out: Array[String] = []
+	for ch in chapters:
+		out.append(str(ch["id"]))
+	return out
+
+## 챕터에 속한 곡 Dictionary 배열(JSON 순서 유지). chapters가 없으면 전체 곡을 한 챕터로 본다.
+func chapter_songs(chapter_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for song in songs:
+		if str(song.get("chapter", "")) == chapter_id:
+			out.append(song)
+	return out
+
+## 곡이 속한 챕터의 곡 목록(챕터 메타가 없으면 전체 곡).
+func songs_of(song_id: String) -> Array[Dictionary]:
+	var song := get_song(song_id)
+	if song.is_empty():
+		return []
+	var cid := str(song.get("chapter", ""))
+	if cid.is_empty() or chapters.is_empty():
+		return songs.duplicate()
+	return chapter_songs(cid)
+
+## 전체 곡 중 1부터 시작하는 곡 번호. 없으면 0.
+func song_number(song_id: String) -> int:
+	var idx := get_index(song_id)
+	return idx + 1 if idx >= 0 else 0
 
 # --- 표시 도우미 ---
 

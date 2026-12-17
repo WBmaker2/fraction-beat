@@ -2,7 +2,8 @@
 # ① 모든 눈금을 두드리기 → 헛탭 누적으로 정확도 < 70%·클리어 불가
 # ② 악보를 무시한 무작위 두드림 → 클리어 불가
 # ③ 연습(가이드) 모드 만점 → 별·해금·도감·기록에 반영되지 않음
-# + 정상 플레이(경계에서 두드리기) 4곡 모두 100%·별 3개 클리어
+# + 정상 플레이(경계에서 두드리기) 12곡 모두 100%·별 3개 클리어
+# v2(2026-12-18): 4곡 하드코딩 제거 → songs.json의 모든 곡을 돈다.
 # 실행: Godot --headless --path . -s res://tests/test_bypass.gd
 extends SceneTree
 
@@ -95,14 +96,13 @@ func _run() -> void:
 	save_game.set("save_path", TEST_SAVE)
 	save_game.call("reset_progress", false)
 	var db := ChartDB.load_from_file()
-	var s1 := db.get_song("song-1")
-	var s2 := db.get_song("song-2")
-	var s3 := db.get_song("song-3")
+	var all_songs: Array = db.songs.duplicate()
 	var s4 := db.get_song("song-4")
+	check_eq(all_songs.size(), 12, "우회 검사 대상 12곡")
 
-	# ① 모든 눈금(격자 칸)을 두드리기 — 4곡 모두 실패해야 한다
+	# ① 모든 눈금(격자 칸)을 두드리기 — 12곡 모두 실패해야 한다
 	print("== 우회 1: 모든 눈금 두드리기 ==")
-	for song in [s1, s2, s3, s4]:
+	for song in all_songs:
 		var sid: String = str(song["id"])
 		var flow := play_with_tap_times(song, false, every_tick_tap_times(song))
 		var res := flow.result()
@@ -112,10 +112,10 @@ func _run() -> void:
 		check(not bool(res["cleared"]), "%s 모든 눈금 두드리기 → cleared false" % sid)
 		check(int(res["stray"]) > 0, "%s 모든 눈금 두드리기 → 헛탭 발생" % sid)
 
-	# ② 악보를 무시한 무작위 두드림 — 4곡 모두 실패해야 한다
+	# ② 악보를 무시한 무작위 두드림 — 12곡 모두 실패해야 한다
 	print("== 우회 2: 악보 무시 무작위 두드림 ==")
 	var seed_i := 0
-	for song in [s1, s2, s3, s4]:
+	for song in all_songs:
 		var sid: String = str(song["id"])
 		seed_i += 1
 		var flow := play_with_tap_times(song, false, random_tap_times(song, 4242 + seed_i))
@@ -146,11 +146,11 @@ func _run() -> void:
 	check(save_game.call("get_blank_first_try", "song-4", 5) == null, "연습은 빈칸 첫 도전 기록을 남기지 않음")
 	print("  song-4 연습: 정확도 %.1f%% · 별 %d(연습) → 기록: 최고 별 %d, 클리어 %d, 도감 %d" % [float(practice_res["accuracy"]), int(practice_res["stars"]), int(e4["best_stars"]), int(e4["clears"]), int(save_game.call("mastered_count"))])
 
-	# ④ 정상 플레이(경계에서 두드리기): 4곡 모두 100%·별 3개·풀콤보·클리어
+	# ④ 정상 플레이(경계에서 두드리기): 12곡 모두 100%·별 3개·풀콤보·클리어 + 순차 해금
 	print("== 정상 플레이: 경계에서 두드리기 ==")
-	var next_ids := {"song-1": "song-2", "song-2": "song-3", "song-3": "song-4", "song-4": ""}
-	for song in [s1, s2, s3, s4]:
+	for song in all_songs:
 		var sid: String = str(song["id"])
+		var next_id := db.next_song_id(sid)
 		var flow := play_with_tap_times(song, false, boundary_tap_times(song))
 		var res := flow.result()
 		print("  %s: 정확도 %.1f%% · 별 %d · 풀콤보 %s · 마디 완성 %d/%d · 빈칸 첫 도전 %s" % [sid, float(res["accuracy"]), int(res["stars"]), str(res["full_combo"]), int(res["measures_completed"]), int(res["measures_total"]), str(res["blank_first_try"])])
@@ -158,17 +158,22 @@ func _run() -> void:
 		check_eq(int(res["stars"]), 3, "%s 정상 플레이 → 별 3개" % sid)
 		check(bool(res["full_combo"]), "%s 정상 플레이 → 풀콤보" % sid)
 		check_eq(int(res["measures_completed"]), int(res["measures_total"]), "%s 정상 플레이 → 모든 마디 완성" % sid)
+		# 빈칸 마디가 있으면 모든 빈칸 첫 도전 성공
+		for b in (res["blank_first_try"] as Array):
+			check(bool((b as Dictionary)["first_try"]), "%s#%d 빈칸 첫 도전 성공" % [sid, int((b as Dictionary)["index"])])
 		# 실제 세이브에 기록: 별 1개 이상이면 다음 곡 해금
-		var summary: Dictionary = save_game.call("record_result", sid, res, str(next_ids[sid]))
-		if not str(next_ids[sid]).is_empty():
-			check_eq(str(summary["new_unlock"]), str(next_ids[sid]), "%s 클리어 → %s 해금" % [sid, str(next_ids[sid])])
-			check(bool(save_game.call("is_unlocked", str(next_ids[sid]))), "%s 해금 상태 확인" % str(next_ids[sid]))
-	check_eq(int(save_game.call("mastered_count")), 60, "정상 플레이 4곡 → 도감 60/60 마디 등록")
-	var e4_final: Dictionary = save_game.call("get_song", "song-4")
-	check_eq(int(e4_final["best_stars"]), 3, "song-4 최고 별 3")
-	check(bool(e4_final["full_combo"]), "song-4 풀콤보 저장")
+		var summary: Dictionary = save_game.call("record_result", sid, res, next_id)
+		if not next_id.is_empty():
+			check_eq(str(summary["new_unlock"]), next_id, "%s 클리어 → %s 해금" % [sid, next_id])
+			check(bool(save_game.call("is_unlocked", next_id)), "%s 해금 상태 확인" % next_id)
+	check_eq(int(save_game.call("mastered_count")), db.total_measures(), "정상 플레이 12곡 → 도감 전체 마디 등록 (%d/%d)" % [db.total_measures(), db.total_measures()])
+	check(bool(save_game.call("is_unlocked", "song-12")), "12곡까지 모두 해금")
+	var e12_final: Dictionary = save_game.call("get_song", "song-12")
+	check_eq(int(e12_final["best_stars"]), 3, "song-12 최고 별 3")
+	check(bool(e12_final["full_combo"]), "song-12 풀콤보 저장")
 	check(save_game.call("get_blank_first_try", "song-4", 5) == true, "song-4#5 빈칸 첫 도전 성공 기록")
-	check(save_game.call("get_blank_first_try", "song-4", 7) == true, "song-4#7 빈칸 첫 도전 성공 기록")
+	check(save_game.call("get_blank_first_try", "song-8", 13) == true, "song-8#13 빈칸(7/12) 첫 도전 성공 기록")
+	check(save_game.call("get_blank_first_try", "song-12", 17) == true, "song-12#17 빈칸(19/30) 첫 도전 성공 기록")
 	# 전이 기준: 4곡 빈칸 5개 모두 첫 도전 성공 + 정확도 ≥ 85%
 	var final_flow := play_with_tap_times(s4, false, boundary_tap_times(s4))
 	var final_res := final_flow.result()

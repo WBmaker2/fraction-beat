@@ -2,7 +2,7 @@
 
 > 마디(1)를 분수 악보로 채우고, 조각이 끝나는 박자에 **별북**을 두드려 "한 마디 완성!"을 터뜨리는 **리듬 게임** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
 > **배포됨:** https://wbmaker2.github.io/fraction-beat/ (GitHub: https://github.com/WBmaker2/fraction-beat · 소스 `main`, 웹 빌드 `gh-pages`)
-> **현재 상태 (2026-12-17, v1.0.0):** **Phase 0~6 구현 완료.** 4곡 캠페인·판정 엔진(SongClock 1€ 필터)·빈칸 `?` 풀이·연습 모드·세이브·마디 도감·결과 요약·설정(지연 보정·접근성)·일시정지·세로 안내·크레딧/업데이트 내역을 구현했고, headless 자동 테스트 **8개 스위트 956개 통과**, 웹 빌드 `build/web/`(**index.pck 1.47MB**, gzip 전체 **10.41MB**)를 ego-browser에서 실제 플레이(1곡 자동 탭 97.4% ★★★ 풀콤보·2곡 해금·새로고침 후 기록 유지)로 확인했다. **GitHub Pages 배포 완료(2026-12-18):** https://wbmaker2.github.io/fraction-beat/ — 배포 페이지에서 타이틀 렌더·게임 루프·Enter로 곡 선택 이동을 확인했다. **남은 일: 실제 학생 플레이테스트(3~5명), 사람의 손으로 4곡 완주·소리 청취·태블릿 터치 확인.** — [docs/final-evidence.md](docs/final-evidence.md) · [docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md) · [docs/phase3-gate.md](docs/phase3-gate.md) · [docs/sync-anatomy.md](docs/sync-anatomy.md)
+> **현재 상태 (2026-12-18, v2.0.0):** **시계탑 대확장 완료.** 12곡 캠페인(3장 × 4곡, 192마디 — 새 분모 1/5·1/10·1/12·1/20·60칸 혼합 포함)·**도전 모드**(1.25배속·가이드/미리보기 없음·별도 기록)·**오늘의 박자**(날짜 시드 데일리 5마디·연속 일수·결과 복사)·**악보 공방**(분수 조각으로 마디 만들기·보관함·`FB1-` 코드 공유·연주)을 추가했고, 세이브 v2 자동 마이그레이션·장 탭 곡 선택을 넣었다. headless 자동 테스트 **11개 스위트 1,978개 통과**, 웹 빌드 `build/web/`(**index.pck 3.54MB**, gzip 전체 **12.13MB**)를 ego-browser에서 새 기능 중심으로 확인했다. **배포:** https://wbmaker2.github.io/fraction-beat/ — 상세 기록 [docs/v2-evidence.md](docs/v2-evidence.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/UPDATELOG.md](docs/UPDATELOG.md). **남은 일: 실제 학생 플레이테스트(3~5명), 사람의 손으로 12곡 완주·소리 청취·태블릿 터치 확인.**
 > **세 번째 구현 추천 앱** — 첫 번째 [분수 젬 마스터](../../godot/fraction-gems/README.md), 두 번째 [분수 마법 카드 배틀: 균형의 탑](../fractional-spire/README.md)은 구현·배포 완료.
 
 ---
@@ -14,7 +14,7 @@
 - **장르:** 리듬 게임 — *리듬 천국*(한 마디씩 리듬 미션) × *Friday Night Funkin'*(판정·콤보·정확도) × *Guitar Hero*(별 랭크)
 - **핵심 규칙:** 마디 = 1. 악보 `1/2 + 1/4 + 1/4 = 1`을 보고 **각 조각이 끝나는 누적 경계**(1/2, 3/4, 1)에서 별북을 두드립니다. 경계는 미리 그려 주지 않으므로 분수 합과 0~1 수직선 위치를 계산해야 합니다. 빈칸 `?` 마디는 `? = 1 − 알려진 합`으로 풀어 그 위치에서 칩니다.
 - **교과:** 초4~중1 수학+음악 — 분수와 수직선, 분수의 합(1/2+1/4+1/4=1, 1/2+1/3+1/6=1), 빈칸 분수(1−합)
-- **분량:** 4곡 캠페인(곡당 12~16마디·30~40초) · 한 번에 4~6분
+- **분량:** 12곡 캠페인(3장 × 4곡, 곡당 12~20마디·34~47초, 총 192마디) · 장당 2~3분, 한 번에 한 장씩 · 오늘의 박자(5마디)·악보 공방(내 악보 최대 8마디)
 - **기기:** PC 웹(키보드 Space/J/F/D/K·마우스) + 태블릿 가로(터치)
 - **기반 에셋:** **Conductor** · **ChiptunePlayer** · **gdfxr** · **Playful Inputs UI Kit** + 공식 참고 데모(Rhythm Game Demo·Audio BPM Sync Demo·Guitarrada) + 선행 프로젝트 재사용 에셋(Saltmire Spark·Juice·Trail·GodotX Label Up·PulseLite UI Sounds·Universal Transition Shader·Settings Menu Lite·@icons) + Noto Sans KR
 
@@ -26,7 +26,7 @@
 # 1) 에디터에서 열기 (godot-ai MCP 서버가 켜져 있으면 편집기 세션이 자동 연결됩니다 — 실행 중인 세션에서 확인함)
 "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot" --editor --path "/Volumes/ External Drive 256G/Dev2/godot/fraction-beat"
 
-# 2) 전체 headless 테스트 (8개 스위트 956개 검사 — 모두 통과)
+# 2) 전체 headless 테스트 (11개 스위트 1,978개 검사 — 모두 통과)
 bash tests/run_all.sh
 
 #    개별 실행 예
@@ -58,9 +58,13 @@ bash tools/deploy_pages.sh
 
 ---
 
-## 구현된 기능 요약 (v1.0.0)
+## 구현된 기능 요약 (v2.0.0)
 
-- **4곡 캠페인** (`data/songs.json`): 반달 행진(1/2·1/4, 12마디, grid 4) → 셋잇단 별빛(1/3·1/6, 16마디, grid 6) → 여덟 조각 시계(1/8·3/8, 16마디, grid 8) → 리듬 대행진(혼합 분모+빈칸 `?` 5개, 16마디, grid 24). 모든 곡 `bar_seconds = 2.5`초, 카운트인 1마디.
+- **12곡 캠페인(3장 × 4곡, 192마디)** (`data/songs.json` v2: `chapters`·`chapter`·`style`·`sample_measure`):
+  - **1장 첫 걸음:** 반달 행진(1/2·1/4, grid 4, 2.5초·96 BPM) → 셋잇단 별빛(1/3·1/6, grid 6, 144 BPM) → 여덟 조각 시계(1/8·3/8, grid 8, 192 BPM) → 리듬 대행진(혼합+빈칸 5개, grid 24, 96 BPM).
+  - **2장 빠르게, 더 촘촘하게:** 질주하는 반달(grid 4, 2.0초·120 BPM) → 여섯 조각 왈츠(grid 6, 2.4초·75 BPM 3박, 빈칸 1) → 촘촘한 여덟 조각(grid 8, 2.25초·106.67 BPM, 20마디, 3/8·5/8) → 빈칸 대행진(grid 24, 2.4초·100 BPM, 빈칸 7, 7/12 포함).
+  - **3장 새로운 분모:** 다섯 조각 별자리(grid 10, 1/5·1/10) → 스무 조각 시계(grid 20, 1/4·1/5·1/10·1/20, 빈칸 2) → 열두 조각 성당(grid 12, 1/3·1/4·1/6·1/12·5/12, 빈칸 3) → 시계탑의 마지막 종(grid 60, 분모 2·3·4·5·6·10·12·15·20·30 혼합+빈칸 6, 2.2초, 20마디).
+  - 곡마다 마디 길이(`bar_seconds` 2.0~2.5초)·BPM·박자 수가 달라지고, `ChartDB`가 `bar_seconds ≈ 60/bpm × beats_per_measure` 정합성을 검증한다.
 - **판정 엔진** (`JudgeRules`·`SongFlow`): 완벽 ±55ms(100)·좋아요 ±120ms(70)·놓침·헛탭(가중 80), 경계는 한 번만 판정, 콤보/최대 콤보, 마디 완성·완벽한 마디·풀콤보, 별 ★≥70% ★★≥85% ★★★≥95%, 강제 실패 없음.
 - **오디오 시계** (`SongClock`): Rhythm Game Demo 방식의 오디오 재생 위치 + 시스템 시계 차이를 **1€ 필터**(cutoff 0.1, beta 5.0)로 평활, 단조 증가 보장, 이상 샘플 무시, 설정 지연 보정 반영, 일시정지→3클릭 재개, 연습 0.75배속.
 - **Conductor** 오토로드: `beat`/`measure` 신호로 도레·별북·시계탑 박자 연출(판정에는 관여하지 않음 — [docs/sync-anatomy.md](docs/sync-anatomy.md)).
@@ -68,12 +72,15 @@ bash tools/deploy_pages.sh
 - **악보 식** (`RecipeView`·`FracView`): 세로형 분수(분자/가로선/분모), 조각별 분모 색, 빈칸 `?` 박스(완성 시 정답 분수로 전환 + `? = 5/8`), 다음 마디 미리보기 카드(현재 마디 60% 이후).
 - **도레**(idle·think·cheer·worry + 말풍선)·**별북**(눌림·금색/민트 파문·놓침 어두움·마디 완성 별가루)·**별빛 시계탑 배경**(곡 진행에 따라 분침·종·별빛).
 - **곡 흐름**: 곡 시작 배너 → 카운트인 → 연주 → 여운 → 결과(별 0~3 팝, 정확도, 완벽/좋아요/놓침/헛탭, 최대 콤보, 풀콤보, **가장 많이 어긋난 박자** 상위 2개, **빈칸 ? 풀이**, "다시 하기" 기본 포커스+펄스·"다음 곡"·"곡 선택"). 결과에서 Enter 한 번으로 즉시 재시작(전환 0.18초·배너 생략).
-- **곡 선택**: 4곡 카드(제목·격자·개념·대표 악보 미리보기·최고 별/정확도/콤보/클리어·풀콤보·연습 최고), 앞 곡 ★1 이상으로 다음 곡 해금, **연습(가이드) 모드 토글**(0.75배속·모든 경계 고스트, 별·해금·기록 미반영).
-- **마디 도감**(`RecipeBook`): 60마디 카드(발견/미발견), 완벽한 마디 배지, 곡별 진행·전체 진행.
-- **세이브** (`SaveGame`, `user://fraction_beat_save.json`): 곡별 기록·해금·도감·빈칸 첫 도전 성공(첫 기록 유지), 손상 JSON 복구, 연습 결과는 최고 정확도(연습)만 저장.
-- **오리지널 음원** (`tools/gen_music.py`): ChiptunePlayer 채널 구성을 참고한 8비트 4곡(32.5/42.5/42.5/42.5초, 22050Hz 모노 OGG, 총 917KB) + 타이틀 테마(24초 루프). 리드 음 시작이 각 마디 경계에 정확히 맞음. 효과음 6종은 gdfxr로 생성(`tools/gen_sfx.gd`).
+- **곡 선택**: **장 탭 3개**(1장·2장·3장, 한 장에 4곡씩, Q/E·[·]·↑ 방향키로 이동), 카드(곡 번호·제목·격자·개념·`sample_measure` 대표 악보 미리보기·최고 별/정확도/콤보·풀콤보·연습 최고·도전 기록 배지), 앞 곡 ★1 이상으로 다음 곡 해금(첫 곡은 `songs.json`의 첫 곡 기준), **모드 토글 3단: 일반 · 연습(가이드, 0.75배속·모든 경계 고스트) · 도전(1.25배속·가이드/미리보기/힌트 없음, 일반 ★1 이상 클리어한 곡만)**.
+- **도전 모드**: `SongFlow`가 `mode = "challenge"`로 속도 1.25·Teach 0을 적용, 무대는 말풍선 힌트·다음 마디 미리보기를 끈다. 결과는 "도전 완료!"·다음 곡 버튼 없음. 기록은 `songs[id].challenge`(도전 별·정확도·콤보·풀콤보·클리어)에 분리 저장되어 일반 기록·해금·도감을 바꾸지 않는다.
+- **오늘의 박자(데일리)** (`DailyChart`): 날짜(YYYY-MM-DD) 시드로 매일 같은 5마디(grid 24·2.5초·96 BPM)를 만들고 요일별 주제(월 반달 기초·화 셋잇단·수 여덟 조각·목 섞인 분모·금 빈칸 3개·토 도전 대행진·일 복습)를 적용. 반주는 `daily_loop.ogg` 루프. 타이틀에 오늘의 박자 버튼·상태 라벨, 결과는 "결과 복사"(공유 문구)·"타이틀로"·"다시 하기", `SaveGame.daily`에 날짜별 최고 기록·연속 일수만 저장(캠페인 기록과 분리).
+- **악보 공방** (`ComposeModel`·`ComposeRuler`·`CustomChartDB`·`ChartCodec`·`compose.gd`·`scenes/compose.tscn`): 격자 4·6·8·10·12·24칸 선택, 격자별 조각 팔레트로 마디(1) 만들기, 실시간 수직선·남은 양 표시, 빈칸 `?` 놓기(정답 = 남은 양), 최대 8조각·8마디, 제목(30자)·반주 4종(행진·시계·별빛·종소리), 보관함(`user://fraction_beat_custom.json`, 최대 30개; 연주·불러오기·코드 복사·삭제·코드로 가져오기), `FB1-` base64url 코드 공유, 만든 악보 연주(연습 성격 — 별·해금·도감 불변, 돌아오면 그 악보를 다시 연다).
+- **마디 도감**(`RecipeBook`): 192마디 카드(발견/미발견), 완벽한 마디 배지, 곡별 진행·전체 진행.
+- **세이브 v2** (`SaveGame`, `user://fraction_beat_save.json`): 곡별 기록·해금·도감·빈칸 첫 도전 성공(첫 기록 유지)·`challenge`·`daily`, 손상 JSON 복구, 연습 결과는 최고 정확도(연습)만 저장. **v1 세이브는 불러올 때 기존 기록을 보존한 채 v2로 자동 마이그레이션**된다.
+- **오리지널 음원** (`tools/gen_music.py`): ChiptunePlayer 채널 구성을 참고한 8비트 **12곡**(22050Hz 모노 OGG, 총 약 2.13MB) + 타이틀 테마(24초 루프) + 반주 루프 5종(`daily_loop` 20초, `loop_march`·`loop_clock`·`loop_star`·`loop_bell` 각 10초). 리드 음 시작이 각 마디 경계에 정확히 맞고, 편곡 스타일은 `songs.json`의 `style` 필드로 고르며 sha256 고정 시드라 다시 만들어도 디코딩한 소리가 같다. 효과음 6종은 gdfxr로 생성(`tools/gen_sfx.gd`).
 - **접근성**: 움직임 줄이기(파티클·플로팅 텍스트·별 반짝임·파문 끔), 고대비 테마(후처리 셰이더 + 분수 색 강화), 글자 크기 3단계, 음소거, 일시정지, 세로 화면 회전 안내, 색+문구+아이콘 병기.
-- **웹 빌드**: `tools/build_web.py` — 런타임만 클린 복사, Noto Sans KR 671글자 서브셋, PulseLite 사용 파일만 유지, `lang="ko"`, PWA manifest/service worker(오프라인), 크기 리포트. **index.pck 1.47MB · gzip 전체 10.41MB**(목표 3MB / 10.5MB 충족).
+- **웹 빌드**: `tools/build_web.py` — 런타임만 클린 복사, Noto Sans KR 서브셋(사용 글자 자동 수집), PulseLite 사용 파일만 유지, `lang="ko"`, PWA manifest/service worker(오프라인·빌드 해시 캐시), 크기 리포트. **index.pck 3.54MB · gzip 전체 12.13MB**(12곡 기준 목표 4MB / 12.5MB 충족).
 
 ---
 
@@ -114,6 +121,9 @@ bash tools/deploy_pages.sh
 - **마디 완성** = 그 마디의 모든 경계를 헛탭 없이 perfect/good로 통과. 모두 perfect면 **완벽한 마디**. **풀콤보** = 헛탭 0이고 모든 경계 perfect/good.
 - **시계:** 오디오 재생 위치 기반 `SongClock`(+1€ 필터)이 판정 기준. Conductor는 카운트인·박자 연출용. 설정에서 **오디오 지연 보정(ms)**
 - **연습(가이드) 모드:** 0.75배속·모든 경계 고스트 표시, 별·해금·기록 미반영
+- **도전 모드:** 1.25배속·Teach 고스트/말풍선 힌트/다음 마디 미리보기 없음, 일반 ★1 이상 클리어한 곡만, 기록은 `challenge`에 따로 저장(해금·도감·일반 기록 불변)
+- **오늘의 박자:** 날짜 시드 5마디(grid 24, 2.5초·96 BPM), 요일별 주제, 빈칸 금요일 3개, 날짜별 최고 기록·연속 일수 저장(캠페인과 분리), 공유 문구 복사
+- **악보 공방:** 격자 4·6·8·10·12·24, 조각 최대 8개·마디 최대 8개, 빈칸 `?`=남은 양, 반주 4종, 보관함 30개, `FB1-` 코드, 연주는 연습 성격(캠페인 기록 불변)
 - 자세한 내용: [learning-loop-contract.md](docs/learning-loop-contract.md) §3, [level-plan.md](docs/level-plan.md), [sync-anatomy.md](docs/sync-anatomy.md)
 
 ---
@@ -127,12 +137,12 @@ fraction-beat/
 ├─ addons/                # conductor · godotx_label_up · saltmire_spark/juice/trail · pulselite_ui · settings_menu · godot_ai(MCP) · gdfxr(도구) · Reproductor8Bits(참고, 빌드 제외)
 ├─ art/icons/ · art/inputs/   # @icons 일부, Playful Inputs UI Kit 아이콘 3종
 ├─ assets/fonts/          # Noto Sans KR Regular + OFL
-├─ data/                  # songs.json(4곡 60마디) · updates.json
-├─ sounds/                # song1~4.ogg · title_theme.ogg · 효과음 6종 OGG
+├─ data/                  # songs.json(12곡 192마디·3장) · updates.json
+├─ sounds/                # song1~12.ogg · title_theme.ogg · daily_loop·loop_* 반주 루프 · 효과음 6종 OGG
 ├─ shaders/               # universal_transition · high_contrast
-├─ scenes/                # title · song_select · stage · settings · credits
-├─ scripts/               # frac · frac_view · ui_kit · chart_db · judge_rules · song_flow · song_clock · stage · ruler_view · recipe_view · backdrop · dore · drum · result_panel · recipe_book · settings_panel · credits_panel · title · song_select · feel · audio · save_game · user_settings · scene_transition · orientation_guard · high_contrast_overlay · pulse_ring · app_state · pause_overlay_input
-├─ tests/                 # test_frac_ops · test_chart_db · test_judge_rules · test_song_clock · test_save_game · test_run_flow · test_bypass · test_ui_regression · run_all.sh
+├─ scenes/                # title · song_select · stage · compose · settings · credits
+├─ scripts/               # frac · frac_view · ui_kit · chart_db · judge_rules · song_flow · song_clock · stage · ruler_view · recipe_view · backdrop · dore · drum · result_panel · recipe_book · settings_panel · credits_panel · title · song_select · feel · audio · save_game · user_settings · scene_transition · orientation_guard · high_contrast_overlay · pulse_ring · app_state · pause_overlay_input · daily_chart · compose_model · compose_ruler · compose · custom_chart_db · chart_codec
+├─ tests/                 # test_frac_ops · test_chart_db · test_judge_rules · test_song_clock · test_save_game · test_run_flow · test_bypass · test_ui_regression · test_challenge · test_daily · test_compose · run_all.sh
 ├─ tools/                 # build_web.py · gen_music.py · gen_sfx.gd · convert_sfx_ogg.py · qa_smoke.sh · deploy_pages.sh
 ├─ _ref/                  # 참고 데모 3종(zip 해제, gitignore·빌드 제외)
 └─ build/                 # 웹 빌드 산출물(gitignore): build/web/ · build/release-src/
@@ -161,6 +171,7 @@ fraction-beat/
 ## 알려진 한계와 다음 단계
 
 - **실제 학생 플레이테스트(3~5명) 미실시** — [docs/playtest-script.md](docs/playtest-script.md) 절차로 진행해 [docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md) §3에 기록한다.
-- **사람의 손으로 4곡 캠페인 완주·소리 청취·태블릿 터치·실제 지연 보정 감각 확인 미실시** — 자동 테스트·시뮬레이션·ego-browser 자동 탭(1곡 97.4% ★★★)으로 대체 검증했다.
+- **사람의 손으로 12곡 캠페인 완주·소리 청취·태블릿 터치·실제 지연 보정 감각 확인 미실시** — 자동 테스트·시뮬레이션(12곡 100% 자동 완주·우회 12곡 차단)·ego-browser 확인(타이틀·장 탭·도전 무대·오늘의 박자·악보 공방)으로 대체 검증했다.
+- **새 곡 난이도(특히 2장 5곡 120 BPM)와 금요일 빈칸 3개 데일리의 체감 난도** — 학생 플레이테스트로 조정 필요.
 - **배포됨:** https://wbmaker2.github.io/fraction-beat/ — `main`(소스)과 `gh-pages`(웹 빌드) 브랜치. 로컬에서 다시 배포하려면 `bash tools/deploy_pages.sh`를 실행한다.
 - **지연 보정 기본값 0ms** — 태블릿·블루투스 기기에서는 설정의 "두드려 보기"로 맞추도록 안내 문구가 들어 있다.

@@ -14,6 +14,8 @@ const GOOD_SECONDS := 0.12
 
 var song: Dictionary = {}
 var practice: bool = false
+var challenge: bool = false
+var mode: String = "normal"
 var state: String = "ready"
 
 var song_id: String = ""
@@ -46,9 +48,14 @@ var _started_measure: int = -1
 var _all_resolved_seen: bool = false
 var _pending_events: Array = []
 
-func _init(p_song: Dictionary, p_practice: bool = false) -> void:
+## p_mode: "normal" | "practice" | "challenge". 비워 두면 p_practice로 normal/practice를 고른다(하위 호환).
+func _init(p_song: Dictionary, p_practice: bool = false, p_mode: String = "") -> void:
 	song = p_song
-	practice = p_practice
+	mode = p_mode
+	if mode != "practice" and mode != "challenge":
+		mode = "practice" if p_practice else "normal"
+	practice = mode == "practice"
+	challenge = mode == "challenge"
 	_build()
 
 func _build() -> void:
@@ -58,8 +65,9 @@ func _build() -> void:
 	bar_seconds = float(song.get("bar_seconds", 2.5))
 	count_in_seconds = bar_seconds
 	count_in_beats = maxi(1, int(song.get("count_in_beats", 4)))
-	speed = 0.75 if practice else 1.0
-	teach_guide_bars = int(song.get("teach_guide_bars", 0))
+	speed = 0.75 if practice else (1.25 if challenge else 1.0)
+	# 도전 모드는 Teach 고스트 가이드도 끈다(가이드 없이 경계를 스스로 계산).
+	teach_guide_bars = 0 if challenge else int(song.get("teach_guide_bars", 0))
 	tail_seconds = bar_seconds * 0.25
 	measures = []
 	flat = []
@@ -545,6 +553,8 @@ func result() -> Dictionary:
 		"song_id": song_id,
 		"title": title,
 		"practice": practice,
+		"challenge": challenge,
+		"mode": mode,
 		"accuracy": acc,
 		"stars": st,
 		"cleared": acc >= JudgeRules.STAR_1,

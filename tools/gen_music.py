@@ -6,12 +6,15 @@ ChiptunePlayer(addons/Reproductor8Bits)의 채널 구성(Pulse 50% / Pulse 25% /
 - 마디 길이 bar_seconds=2.5초를 샘플 단위로 정확히 맞춘다 (44100Hz × 2.5 = 110250 샘플).
 - 카운트인 1마디(클릭 count_in_beats개) + data/songs.json의 마디 수만큼 연주.
 - 리드 멜로디의 음 시작 시각 = 각 마디의 '경계'(분수 조각이 끝나는 곳)에 정확히 맞춘다.
-- 결과: sounds/song1.ogg ~ song4.ogg, sounds/title_theme.ogg (OGG Vorbis, ffmpeg).
+- 편곡 스타일은 songs.json의 style 필드로 고른다(SONG_STYLE). 곡 id를 코드에 하드코딩하지 않는다.
+- 난수 시드는 곡 id의 sha256으로 고정해 다시 실행해도 같은 소리가 나온다.
+- 결과: songs.json의 audio 경로(sounds/songN.ogg), sounds/title_theme.ogg, 반주 루프(daily_loop·loop_*).ogg
 
 실행: python3 tools/gen_music.py
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -40,10 +43,15 @@ def names(*notes: str) -> list[int]:
     for n in notes:
         letter = n[0]
         rest = n[1:]
+        offset = 0
         if rest and rest[0] == "#":
             letter = n[:2]
             rest = n[2:]
-        out.append(12 * (int(rest) + 1) + base[letter])
+        elif rest and rest[0] == "b":
+            # 플랫 표기(Bb4, Eb5 …) 지원: 앞 글자에서 반음 내린다
+            rest = n[2:]
+            offset = -1
+        out.append(12 * (int(rest) + 1) + base[letter] + offset)
     return out
 
 
@@ -168,52 +176,256 @@ def piece_boundaries(recipe: list) -> list[Fraction]:
 
 
 SONG_STYLE = {
-    "song-1": {
+    # --- 1장 (기존 4곡 스타일) ---
+    "march_c": {
         # 반달 행진 — 씩씩한 C 장조 행진 (4/4, 96 BPM)
         "chords": [("C", ["C5", "E5", "G5", "C6"], "C3", ["C3", "G3"]),
                    ("Am", ["A4", "C5", "E5", "A5"], "A2", ["A2", "E3"]),
                    ("F", ["F4", "A4", "C5", "F5"], "F2", ["F2", "C3"]),
                    ("G", ["G4", "B4", "D5", "G5"], "G2", ["G2", "D3"])],
-        "drum": "march4",
+        "drum": "march4", "pulses": 8, "bass": "4beat",
     },
-    "song-2": {
-        # 셋잇단 별빛 — 반짝이는 A 단조 6/8 왈츠 (144 BPM)
+    "waltz_am": {
+        # 셋잇단 별빛 — 반짝이는 A 단조 6/8 왈츠
         "chords": [("Am", ["A4", "C5", "E5", "A5", "E5", "C5"], "A2", ["A2", "E3", "A3"]),
                    ("F", ["F4", "A4", "C5", "F5", "C5", "A4"], "F2", ["F2", "C3", "F3"]),
                    ("C", ["C5", "E5", "G5", "C6", "G5", "E5"], "C3", ["C3", "G3", "C4"]),
                    ("G", ["G4", "B4", "D5", "G5", "D5", "B4"], "G2", ["G2", "D3", "G3"])],
-        "drum": "waltz6",
+        "drum": "waltz6", "pulses": 6, "bass": "waltz6",
     },
-    "song-3": {
-        # 여덟 조각 시계 — 똑딱똑딱 D 장조 8박 (192 BPM)
+    "clock_d": {
+        # 여덟 조각 시계 — 똑딱똑딱 D 장조
         "chords": [("D", ["D5", "F#5", "A5", "D6", "A5", "F#5", "A5", "D6"], "D3", ["D3", "A3", "D3", "F#3"]),
                    ("Bm", ["B4", "D5", "F#5", "B5", "F#5", "D5", "F#5", "B5"], "B2", ["B2", "F#3", "B2", "D3"]),
                    ("G", ["G4", "B4", "D5", "G5", "D5", "B4", "D5", "G5"], "G2", ["G2", "D3", "G2", "B2"]),
                    ("A", ["A4", "C#5", "E5", "A5", "E5", "C#5", "E5", "A5"], "A2", ["A2", "E3", "A2", "C#3"])],
-        "drum": "tick8",
+        "drum": "tick8", "pulses": 8, "bass": "grid8",
     },
-    "song-4": {
-        # 리듬 대행진 — 분모가 섞인 C 장조 대행진 (4/4, 96 BPM)
+    "march_mix": {
+        # 리듬 대행진 — 분모가 섞인 C 장조 대행진
         "chords": [("C", ["C5", "E5", "G5", "E5", "C6", "G5", "E5", "G5"], "C3", ["C3", "G3"]),
                    ("G", ["G4", "B4", "D5", "B4", "G5", "D5", "B4", "D5"], "G2", ["G2", "D3"]),
                    ("Am", ["A4", "C5", "E5", "C5", "A5", "E5", "C5", "E5"], "A2", ["A2", "E3"]),
                    ("F", ["F4", "A4", "C5", "A4", "F5", "C5", "A4", "C5"], "F2", ["F2", "C3"])],
-        "drum": "march4",
+        "drum": "march4", "pulses": 8, "bass": "4beat",
+    },
+    # --- 2장 빠르게, 더 촘촘하게 ---
+    "drive_f": {
+        # 질주하는 반달 — 120 BPM F 장조 질주
+        "chords": [("F", ["F4", "A4", "C5", "F5", "A5", "F5", "C5", "A4"], "F2", ["F2", "C3"]),
+                   ("Dm", ["D4", "F4", "A4", "D5", "F5", "D5", "A4", "F4"], "D2", ["D2", "A2"]),
+                   ("Bb", ["Bb4", "D5", "F5", "Bb5", "D6", "Bb5", "F5", "D5"], "Bb2", ["Bb2", "F3"]),
+                   ("C", ["C5", "E5", "G5", "C6", "E6", "C6", "G5", "E5"], "C3", ["C3", "G3"])],
+        "drum": "drive4", "pulses": 8, "bass": "4beat",
+    },
+    "waltz_g": {
+        # 여섯 조각 왈츠 — G 장조 3박 왈츠 (75 BPM, 2.4초 마디)
+        "chords": [("G", ["G4", "B4", "D5", "G5", "D5", "B4"], "G2", ["G2", "D3", "G3"]),
+                   ("Em", ["E4", "G4", "B4", "E5", "B4", "G4"], "E2", ["E2", "B2", "E3"]),
+                   ("C", ["C5", "E5", "G5", "C6", "G5", "E5"], "C3", ["C3", "G3", "C4"]),
+                   ("D", ["D5", "F#5", "A5", "D6", "A5", "F#5"], "D3", ["D3", "A3", "D4"])],
+        "drum": "waltz3", "pulses": 6, "bass": "waltz3",
+    },
+    "clock_fast": {
+        # 촘촘한 여덟 조각 — E 장조 빠른 똑딱 시계
+        "chords": [("E", ["E5", "G#5", "B5", "E6", "B5", "G#5", "B5", "E6"], "E3", ["E3", "B3", "E3", "G#3"]),
+                   ("C#m", ["C#5", "E5", "G#5", "C#6", "G#5", "E5", "G#5", "C#6"], "C#3", ["C#3", "G#3", "C#3", "E3"]),
+                   ("A", ["A4", "C#5", "E5", "A5", "E5", "C#5", "E5", "A5"], "A2", ["A2", "E3", "A2", "C#3"]),
+                   ("B", ["B4", "D#5", "F#5", "B5", "F#5", "D#5", "F#5", "B5"], "B2", ["B2", "F#3", "B2", "D#3"])],
+        "drum": "tick8_fast", "pulses": 8, "bass": "grid8",
+    },
+    "blanks_g": {
+        # 빈칸 대행진 — G 장조 행진
+        "chords": [("G", ["G4", "B4", "D5", "B4", "G5", "D5", "B4", "D5"], "G2", ["G2", "D3"]),
+                   ("Em", ["E4", "G4", "B4", "G4", "E5", "B4", "G4", "B4"], "E2", ["E2", "B2"]),
+                   ("C", ["C5", "E5", "G5", "E5", "C6", "G5", "E5", "G5"], "C3", ["C3", "G3"]),
+                   ("D", ["D4", "F#4", "A4", "F#4", "D5", "A4", "F#4", "A4"], "D2", ["D2", "A2"])],
+        "drum": "march4", "pulses": 8, "bass": "4beat",
+    },
+    # --- 3장 새로운 분모 ---
+    "five_star": {
+        # 다섯 조각 별자리 — C 장조 펜타토닉 반짝임 (10 pulses)
+        "chords": [("C", ["C5", "D5", "E5", "G5", "A5", "G5", "E5", "D5", "E5", "G5"], "C3", ["C3", "G3"]),
+                   ("Am", ["A4", "C5", "D5", "E5", "G5", "E5", "D5", "C5", "D5", "E5"], "A2", ["A2", "E3"]),
+                   ("F", ["F4", "G4", "A4", "C5", "D5", "C5", "A4", "G4", "A4", "C5"], "F2", ["F2", "C3"]),
+                   ("G", ["G4", "A4", "B4", "D5", "E5", "D5", "B4", "A4", "B4", "D5"], "G2", ["G2", "D3"])],
+        "drum": "shuffle", "pulses": 10, "bass": "4beat",
+    },
+    "twenty_clock": {
+        # 스무 조각 시계 — D 장조
+        "chords": [("D", ["D5", "F#5", "A5", "F#5", "D6", "A5", "F#5", "A5"], "D3", ["D3", "A3", "D3", "F#3"]),
+                   ("A", ["A4", "C#5", "E5", "C#5", "A5", "E5", "C#5", "E5"], "A2", ["A2", "E3", "A2", "C#3"]),
+                   ("Bm", ["B4", "D5", "F#5", "D5", "B5", "F#5", "D5", "F#5"], "B2", ["B2", "F#3", "B2", "D3"]),
+                   ("G", ["G4", "B4", "D5", "B4", "G5", "D5", "B4", "D5"], "G2", ["G2", "D3", "G2", "B2"])],
+        "drum": "drive4", "pulses": 8, "bass": "4beat",
+    },
+    "twelve_cathedral": {
+        # 열두 조각 성당 — A 단조 웅장한 12 pulses
+        "chords": [("Am", ["A4", "C5", "E5", "A5", "C6", "A5", "E5", "C5", "E5", "A5", "C6", "E6"], "A2", ["A2", "E3"]),
+                   ("F", ["F4", "A4", "C5", "F5", "A5", "F5", "C5", "A4", "C5", "F5", "A5", "C6"], "F2", ["F2", "C3"]),
+                   ("C", ["C5", "E5", "G5", "C6", "E6", "C6", "G5", "E5", "G5", "C6", "E6", "G6"], "C3", ["C3", "G3"]),
+                   ("G", ["G4", "B4", "D5", "G5", "B5", "G5", "D5", "B4", "D5", "G5", "B5", "D6"], "G2", ["G2", "D3"])],
+        "drum": "cathedral", "pulses": 12, "bass": "4beat",
+    },
+    "finale_c": {
+        # 시계탑의 마지막 종 — C 장조 대피날레
+        "chords": [("C", ["C5", "E5", "G5", "C6", "E6", "C6", "G5", "E5"], "C3", ["C3", "G3"]),
+                   ("F", ["F4", "A4", "C5", "F5", "A5", "F5", "C5", "A4"], "F2", ["F2", "C3"]),
+                   ("G", ["G4", "B4", "D5", "G5", "B5", "G5", "D5", "B4"], "G2", ["G2", "D3"]),
+                   ("Am", ["A4", "C5", "E5", "A5", "C6", "A5", "E5", "C5"], "A2", ["A2", "E3"]),
+                   ("F", ["F4", "A4", "C5", "F5", "A5", "C6", "A5", "F5"], "F2", ["F2", "C3"]),
+                   ("G", ["G4", "B4", "D5", "G5", "B5", "D6", "B5", "G5"], "G2", ["G2", "D3"]),
+                   ("C", ["C5", "E5", "G5", "C6", "E6", "G6", "E6", "C6"], "C3", ["C3", "G3"]),
+                   ("G", ["G4", "B4", "D5", "G5", "B5", "G5", "D5", "B4"], "G2", ["G2", "D3"])],
+        "drum": "finale", "pulses": 8, "bass": "4beat",
+    },
+    # --- 반주 루프용 (오늘의 박자·악보 공방) ---
+    "loop_star": {
+        "chords": [("C", ["C5", "E5", "G5", "E5"], "C3", ["C3", "G3"]),
+                   ("Am", ["A4", "C5", "E5", "C5"], "A2", ["A2", "E3"]),
+                   ("F", ["F4", "A4", "C5", "A4"], "F2", ["F2", "C3"]),
+                   ("G", ["G4", "B4", "D5", "B4"], "G2", ["G2", "D3"])],
+        "drum": "soft4", "pulses": 4, "bass": "4beat",
+    },
+    "loop_bell": {
+        "chords": [("F", ["F4", "A4", "C5", "F5"], "F2", ["F2", "C3"]),
+                   ("Dm", ["D4", "F4", "A4", "D5"], "D2", ["D2", "A2"]),
+                   ("Bb", ["Bb4", "D5", "F5", "Bb5"], "Bb2", ["Bb2", "F3"]),
+                   ("C", ["C5", "E5", "G5", "C6"], "C3", ["C3", "G3"])],
+        "drum": "soft4", "pulses": 8, "bass": "4beat",
     },
 }
 
 
+def song_seed(label: str) -> int:
+    """곡·루프 id로 고정 시드를 만든다(실행마다 달라지는 hash() 금지)."""
+    return int.from_bytes(hashlib.sha256(label.encode("utf-8")).digest()[:4], "big")
+
+
+def add_bass(mix: Mix, bass_mode: str, bar: float, bar_start: float, bass_root: str, bass_alt: list) -> None:
+    alt = bass_alt if bass_alt else [bass_root]
+    if bass_mode == "waltz6":
+        steps = [0.0, 3.0 / 6.0, 4.0 / 6.0]
+        notes_b = [bass_root, alt[0], bass_root]
+        durs_b = [3.0 / 6.0, 1.0 / 6.0, 2.0 / 6.0]
+        for t0, nb, db in zip(steps, notes_b, durs_b):
+            mix.add(bar_start + t0 * bar, triangle_note(midi(names(nb)[0]), db * bar * 0.95, 0.30))
+    elif bass_mode == "waltz3":
+        seq = [bass_root, alt[0], alt[1] if len(alt) > 1 else bass_root]
+        for b, nb in enumerate(seq):
+            mix.add(bar_start + b * bar / 3.0, triangle_note(midi(names(nb)[0]), bar / 3.0 * 0.92, 0.30))
+    elif bass_mode == "grid8":
+        for p in range(4):
+            nb = alt[p % len(alt)]
+            mix.add(bar_start + p * bar / 4.0, triangle_note(midi(names(nb)[0]), bar / 4.0 * 0.9, 0.29))
+    else:  # 4beat
+        for b in range(4):
+            nb = bass_root if b % 2 == 0 else (alt[1] if len(alt) > 1 else bass_root)
+            mix.add(bar_start + b * bar / 4.0, triangle_note(midi(names(nb)[0]), bar / 4.0 * 0.92, 0.3))
+
+
+def add_drums(mix: Mix, drum: str, bar: float, bar_start: float, rng: np.random.Generator, k: np.ndarray) -> None:
+    if drum == "march4":
+        mix.add(bar_start, k)
+        mix.add(bar_start + bar * 0.5, k * 0.7)
+        mix.add(bar_start + bar * 0.25, snare(rng, 0.22))
+        mix.add(bar_start + bar * 0.75, snare(rng, 0.24))
+        for h in range(8):
+            mix.add(bar_start + h * bar / 8.0, hat(rng, 0.075 if h % 2 else 0.05))
+    elif drum == "waltz6":
+        mix.add(bar_start, k * 0.9)
+        mix.add(bar_start + bar * 0.5, k * 0.6)
+        mix.add(bar_start + bar * 2.0 / 6.0, snare(rng, 0.17))
+        mix.add(bar_start + bar * 5.0 / 6.0, snare(rng, 0.19))
+        for h in range(6):
+            mix.add(bar_start + h * bar / 6.0, hat(rng, 0.07 if h % 3 == 0 else 0.045, 0.03))
+    elif drum == "tick8":
+        # 똑딱 시계: 높은 톡(짝수)과 낮은 톡(홀수) + 스네어
+        mix.add(bar_start, k)
+        mix.add(bar_start + bar * 0.5, k * 0.75)
+        for h in range(8):
+            mix.add(bar_start + h * bar / 8.0, hat(rng, 0.11 if h % 2 == 0 else 0.075, 0.028))
+        mix.add(bar_start + bar * 0.25, snare(rng, 0.2))
+        mix.add(bar_start + bar * 0.75, snare(rng, 0.22))
+    elif drum == "drive4":
+        for b, amp in ((0.0, 0.95), (0.25, 0.72), (0.5, 0.88), (0.75, 0.72)):
+            mix.add(bar_start + bar * b, k * amp)
+        mix.add(bar_start + bar * 0.25, snare(rng, 0.22))
+        mix.add(bar_start + bar * 0.75, snare(rng, 0.24))
+        for h in range(16):
+            mix.add(bar_start + h * bar / 16.0, hat(rng, 0.07 if h % 4 == 0 else 0.04, 0.026))
+    elif drum == "waltz3":
+        mix.add(bar_start, k * 0.9)
+        for b in (1, 2):
+            mix.add(bar_start + bar * b / 3.0, snare(rng, 0.12))
+            mix.add(bar_start + bar * b / 3.0, hat(rng, 0.06, 0.03))
+        for h in range(6):
+            mix.add(bar_start + h * bar / 6.0, hat(rng, 0.055 if h % 2 == 0 else 0.035, 0.025))
+    elif drum == "tick8_fast":
+        mix.add(bar_start, k)
+        mix.add(bar_start + bar * 0.5, k * 0.75)
+        mix.add(bar_start + bar * 0.25, snare(rng, 0.2))
+        mix.add(bar_start + bar * 0.75, snare(rng, 0.22))
+        for h in range(16):
+            mix.add(bar_start + h * bar / 16.0, hat(rng, 0.085 if h % 4 == 0 else 0.055, 0.024))
+    elif drum == "shuffle":
+        mix.add(bar_start, k * 0.9)
+        mix.add(bar_start + bar * 0.5, k * 0.65)
+        mix.add(bar_start + bar * 0.25, snare(rng, 0.18))
+        mix.add(bar_start + bar * 0.75, snare(rng, 0.2))
+        for h in range(8):
+            mix.add(bar_start + h * bar / 8.0, hat(rng, 0.085 if h % 2 == 0 else 0.05, 0.03))
+    elif drum == "cathedral":
+        mix.add(bar_start, k * 0.95)
+        mix.add(bar_start + bar * 0.5, k * 0.7)
+        mix.add(bar_start + bar * 0.25, snare(rng, 0.18))
+        mix.add(bar_start + bar * 0.75, snare(rng, 0.2))
+        for h in range(12):
+            mix.add(bar_start + h * bar / 12.0, hat(rng, 0.06 if h % 3 == 0 else 0.04, 0.025))
+    elif drum == "finale":
+        for b, amp in ((0.0, 0.95), (0.25, 0.75), (0.5, 0.9), (0.75, 0.78)):
+            mix.add(bar_start + bar * b, k * amp)
+        mix.add(bar_start + bar * 0.25, snare(rng, 0.22))
+        mix.add(bar_start + bar * 0.75, snare(rng, 0.24))
+        for h in range(8):
+            mix.add(bar_start + h * bar / 8.0, hat(rng, 0.075 if h % 2 == 0 else 0.05))
+    elif drum == "soft4":
+        mix.add(bar_start, k * 0.5)
+        mix.add(bar_start + bar * 0.5, k * 0.35)
+        for h in range(8):
+            mix.add(bar_start + h * bar / 8.0, hat(rng, 0.04 if h % 2 == 0 else 0.025, 0.03))
+    else:
+        raise SystemExit(f"알 수 없는 drum 패턴: {drum}")
+
+
+def _master(buf: np.ndarray, peak_target: float, drive: float, fade_in: int, fade_out: int) -> np.ndarray:
+    peak = float(np.max(np.abs(buf))) if len(buf) else 1.0
+    if peak > 0:
+        buf = buf * (peak_target / peak)
+    buf = np.tanh(buf * drive) / np.tanh(drive)
+    if len(buf) > fade_in + fade_out:
+        if fade_in > 0:
+            buf[:fade_in] *= np.linspace(0.0, 1.0, fade_in)
+        if fade_out > 0:
+            buf[-fade_out:] *= np.linspace(1.0, 0.0, fade_out) ** 1.5
+    return buf
+
+
 def compose_song(song: dict) -> np.ndarray:
     bar = float(song["bar_seconds"])
-    grid_n = int(song["grid_n"])
     count_beats = int(song["count_in_beats"])
     measures = song["measures"]
     total_seconds = bar * (1 + len(measures))
     mix = Mix(total_seconds)
-    rng = np.random.default_rng(abs(hash(song["id"])) % (2 ** 32))
-    style = SONG_STYLE[song["id"]]
+    rng = np.random.default_rng(song_seed(song["id"]))
+    style_key = str(song.get("style", "march_c"))
+    if style_key not in SONG_STYLE:
+        raise SystemExit(f"알 수 없는 style '{style_key}' ({song['id']}) — SONG_STYLE에 추가하세요")
+    style = SONG_STYLE[style_key]
     chords = style["chords"]
     drum = style["drum"]
+    pulses = int(style.get("pulses", 8))
+    bass_mode = str(style.get("bass", "4beat"))
     k = kick()
     # 1) 카운트인 1마디
     for i in range(count_beats):
@@ -223,11 +435,10 @@ def compose_song(song: dict) -> np.ndarray:
     # 카운트인 낮은 패드(아주 약하게) — 첫 박자 감각
     mix.add(0.0, triangle_note(midi(48), bar, 0.10, 0.08))
     # 2) 연주 마디
-    piece_index = 0
     for m, measure in enumerate(measures):
         recipe = measure["recipe"]
         bar_start = bar * (1 + m)
-        chord_name, lead_tones, bass_root, bass_alt = chords[m % len(chords)]
+        _chord_name, lead_tones, bass_root, bass_alt = chords[m % len(chords)]
         lead_notes = names(*lead_tones)
         starts = piece_boundaries(recipe)
         # 리드: 조각이 시작하는 곳(= 이전 조각 경계)에서 음 시작
@@ -235,72 +446,67 @@ def compose_song(song: dict) -> np.ndarray:
             frac = float(st)
             nxt = float(starts[i + 1]) if i + 1 < len(starts) else 1.0
             dur = (nxt - frac) * bar
-            # 코드 톤을 중심으로 한 멜로디 (마디마다 조금씩 움직임)
             idx = (i + m) % len(lead_notes)
             note = lead_notes[idx]
             mix.add(bar_start + frac * bar, pulse_note(midi(note), dur, 0.24, 0.5, 0.005, 0.22, 0.70, 0.035, vibrato=0.004))
-            # 옥타브 아래 소프트 더블(두께)
             if i == 0:
                 mix.add(bar_start + frac * bar, pulse_note(midi(note) / 2.0, dur, 0.07, 0.25, 0.008, 0.25, 0.6, 0.04))
-            piece_index += 1
-        # 아르페지오: 격자에 맞춰 반짝임
-        if grid_n in (4, 24):
-            pulses = 8  # 8분음표
-        else:
-            pulses = grid_n
+        # 아르페지오: 스타일이 정한 pulses만큼 반짝임 (격자와 무관)
         for p in range(pulses):
             t = bar_start + p * bar / pulses
             tone = lead_notes[(p * 2 + m) % len(lead_notes)]
             amp = 0.085 if p % 2 == 0 else 0.06
             mix.add(t, pulse_note(midi(tone), bar / pulses * 0.85, amp, 0.25, 0.003, 0.07, 0.35, 0.02))
-        # 베이스(트라이앵글)
-        if grid_n == 6:
-            steps = [0.0, 3.0 / 6.0, 4.0 / 6.0]
-            notes_b = [bass_root, bass_alt[0] if bass_alt else bass_root, bass_root]
-            durs_b = [3.0 / 6.0, 1.0 / 6.0, 2.0 / 6.0]
-            for t0, nb, db in zip(steps, notes_b, durs_b):
-                mix.add(bar_start + t0 * bar, triangle_note(midi(names(nb)[0]), db * bar * 0.95, 0.30))
-        elif grid_n == 8:
-            for p, nb in enumerate(bass_alt[:4]):
-                mix.add(bar_start + p * bar / 4.0, triangle_note(midi(names(nb)[0]), bar / 4.0 * 0.9, 0.29))
-        else:
-            for b in range(4):
-                nb = bass_root if b % 2 == 0 else (bass_alt[1] if len(bass_alt) > 1 else bass_root)
-                mix.add(bar_start + b * bar / 4.0, triangle_note(midi(names(nb)[0]), bar / 4.0 * 0.92, 0.3))
-        # 드럼
-        if drum == "march4":
-            mix.add(bar_start, k)
-            mix.add(bar_start + bar * 0.5, k * 0.7)
-            mix.add(bar_start + bar * 0.25, snare(rng, 0.22))
-            mix.add(bar_start + bar * 0.75, snare(rng, 0.24))
-            for h in range(8):
-                mix.add(bar_start + h * bar / 8.0, hat(rng, 0.075 if h % 2 else 0.05))
-        elif drum == "waltz6":
-            mix.add(bar_start, k * 0.9)
-            mix.add(bar_start + bar * 0.5, k * 0.6)
-            mix.add(bar_start + bar * 2.0 / 6.0, snare(rng, 0.17))
-            mix.add(bar_start + bar * 5.0 / 6.0, snare(rng, 0.19))
-            for h in range(6):
-                mix.add(bar_start + h * bar / 6.0, hat(rng, 0.07 if h % 3 == 0 else 0.045, 0.03))
-        elif drum == "tick8":
-            # 똑딱 시계: 높은 톡(짝수)과 낮은 톡(홀수) + 스네어
-            mix.add(bar_start, k)
-            mix.add(bar_start + bar * 0.5, k * 0.75)
-            for h in range(8):
-                mix.add(bar_start + h * bar / 8.0, hat(rng, 0.11 if h % 2 == 0 else 0.075, 0.028))
-            mix.add(bar_start + bar * 0.25, snare(rng, 0.2))
-            mix.add(bar_start + bar * 0.75, snare(rng, 0.22))
+        add_bass(mix, bass_mode, bar, bar_start, bass_root, bass_alt)
+        add_drums(mix, drum, bar, bar_start, rng, k)
     # 3) 마스터링: 부드러운 소프트 클리핑 + 정규화 + 페이드아웃
-    buf = mix.buf
-    peak = float(np.max(np.abs(buf))) if len(buf) else 1.0
-    if peak > 0:
-        buf = buf * (0.82 / peak)
-    buf = np.tanh(buf * 1.15) / np.tanh(1.15)
-    fade = int(0.25 * SR)
-    if len(buf) > fade * 2:
-        buf[-fade:] *= np.linspace(1.0, 0.0, fade) ** 1.5
-        buf[:220] *= np.linspace(0.0, 1.0, 220)
-    return buf
+    return _master(mix.buf, 0.82, 1.15, 220, int(0.25 * SR))
+
+
+# 반주 루프 정의 — 오늘의 박자(daily_loop)와 악보 공방(loop_*). 모두 2.5초 마디·96 BPM 4박 기준.
+LOOP_DEFS = {
+    "daily_loop": {"bars": 8, "bar": 2.5, "style": "march_mix", "seed": "daily-loop", "lead": False, "beat_click": True},
+    "loop_march": {"bars": 4, "bar": 2.5, "style": "march_c", "seed": "loop-march", "lead": True},
+    "loop_clock": {"bars": 4, "bar": 2.5, "style": "clock_d", "seed": "loop-clock", "lead": True},
+    "loop_star": {"bars": 4, "bar": 2.5, "style": "loop_star", "seed": "loop-star", "lead": False},
+    "loop_bell": {"bars": 4, "bar": 2.5, "style": "loop_bell", "seed": "loop-bell", "lead": True},
+}
+
+
+def compose_loop(name: str) -> np.ndarray:
+    """반복 재생용 반주 루프(리드 경계 정렬 없음). 끝·처음 60ms 페이드로 이음새를 부드럽게."""
+    spec = LOOP_DEFS[name]
+    bar = float(spec["bar"])
+    bars = int(spec["bars"])
+    style = SONG_STYLE[spec["style"]]
+    chords = style["chords"]
+    drum = style["drum"]
+    pulses = int(style.get("pulses", 8))
+    bass_mode = str(style.get("bass", "4beat"))
+    rng = np.random.default_rng(song_seed(spec["seed"]))
+    k = kick()
+    mix = Mix(bar * bars)
+    for m in range(bars):
+        bar_start = m * bar
+        _chord_name, lead_tones, bass_root, bass_alt = chords[m % len(chords)]
+        lead_notes = names(*lead_tones)
+        if spec.get("lead"):
+            # 4박마다 코드 톤 멜로디 (리듬 베드)
+            for b in range(4):
+                note = lead_notes[(b * 2 + m) % len(lead_notes)]
+                mix.add(bar_start + b * bar / 4.0, pulse_note(midi(note), bar / 4.0 * 0.92, 0.17, 0.5, 0.006, 0.22, 0.65, 0.05))
+        for p in range(pulses):
+            t = bar_start + p * bar / pulses
+            tone = lead_notes[(p * 2 + m) % len(lead_notes)]
+            amp = 0.075 if p % 2 == 0 else 0.05
+            mix.add(t, pulse_note(midi(tone), bar / pulses * 0.85, amp, 0.25, 0.003, 0.07, 0.35, 0.02))
+        add_bass(mix, bass_mode, bar, bar_start, bass_root, bass_alt)
+        add_drums(mix, drum, bar, bar_start, rng, k)
+        if spec.get("beat_click"):
+            for b in range(4):
+                mix.add(bar_start + b * bar / 4.0, count_click(b == 0, 0.12 if b == 0 else 0.08))
+    edge = int(0.06 * SR)
+    return _master(mix.buf, 0.80, 1.1, edge, edge)
 
 
 def compose_title() -> np.ndarray:
@@ -402,15 +608,21 @@ def main() -> None:
     SOUNDS.mkdir(exist_ok=True)
     for idx, song in enumerate(data["songs"], start=1):
         buf = compose_song(song)
-        out = SOUNDS / f"song{idx}.ogg"
-        write_ogg(buf, out, 0.78)
+        audio = str(song.get("audio") or f"res://sounds/song{idx}.ogg")
+        out = SOUNDS / audio.rsplit("/", 1)[-1]
+        write_ogg(buf, out, 0.76)
         expected = float(song["bar_seconds"]) * (1 + len(song["measures"]))
         print(f"{out.name}: {len(buf) / SR:.3f}s (기대 {expected:.3f}s), {out.stat().st_size / 1024:.1f} KB, "
-              f"경계 {sum(len(m['recipe']) for m in song['measures'])}조각")
+              f"style={song.get('style', '?')}, 경계 {sum(len(m['recipe']) for m in song['measures'])}조각")
     title = compose_title()
     out = SOUNDS / "title_theme.ogg"
     write_ogg(title, out, 0.8)
     print(f"{out.name}: {len(title) / SR:.3f}s, {out.stat().st_size / 1024:.1f} KB")
+    for name in LOOP_DEFS:
+        buf = compose_loop(name)
+        out = SOUNDS / f"{name}.ogg"
+        write_ogg(buf, out, 0.7)
+        print(f"{out.name}: {len(buf) / SR:.3f}s, {out.stat().st_size / 1024:.1f} KB (루프)")
 
 
 if __name__ == "__main__":

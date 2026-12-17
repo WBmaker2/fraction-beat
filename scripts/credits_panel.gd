@@ -11,7 +11,7 @@ const CREDITS_TEXT := """분수 비트: 박자 속 분수 (Fraction Beat)
 
 [사용 에셋]
 · Conductor by skibbl — MIT License (음악 동기화 오토로드, 카운트인·박자 연출)
-· ChiptunePlayer by Kx Studios — MIT License (AI tools used in creation) — 채널 구성(Pulse 50%·25% / Triangle / Noise) 참고, 오프라인 합성 스크립트로 4곡 제작
+· ChiptunePlayer by Kx Studios — MIT License (AI tools used in creation) — 채널 구성(Pulse 50%·25% / Triangle / Noise) 참고, 오프라인 합성 스크립트로 12곡 제작
 · gdfxr by Haoyu Qiu — MIT License (sfxr by DrPetter) — 효과음 6종 생성
 · Playful Inputs UI Kit by Head Quarters — CC0 1.0 (입력 아이콘)
 · GodotX Label Up by Paulo Coutinho — MIT License (AI tools used in creation)
@@ -29,9 +29,9 @@ const CREDITS_TEXT := """분수 비트: 박자 속 분수 (Fraction Beat)
 
 [직접 만든 요소]
 · 별빛 시계탑 배경·수직선 눈금자·별북·리듬 요정 도레: 이 프로젝트의 코드 벡터 드로잉
-· 오리지널 4곡(반달 행진·셋잇단 별빛·여덟 조각 시계·리듬 대행진)과 타이틀 테마: 채널 구성 참고 오프라인 합성(tools/gen_music.py)
+· 오리지널 12곡(1장 반달 행진·셋잇단 별빛·여덟 조각 시계·리듬 대행진 / 2장 질주하는 반달·여섯 조각 왈츠·촘촘한 여덟 조각·빈칸 대행진 / 3장 다섯 조각 별자리·스무 조각 시계·열두 조각 성당·시계탑의 마지막 종)과 타이틀 테마, 반주 루프 5종: 채널 구성 참고 오프라인 합성(tools/gen_music.py)
 · 효과음 6종(gdfxr 생성, tools/gen_sfx.gd → OGG 변환)
-· 4곡 악보·마디 도감 데이터: data/songs.json
+· 12곡 악보·마디 도감 데이터: data/songs.json (악보 공방에서 만든 내 악보는 기기 안에 따로 저장)
 
 [AI 활용 고지]
 · ChiptunePlayer, Saltmire Spark·Juice·Trail, GodotX Label Up, PulseLite UI SFX, Settings Menu Lite는 제작자가 AI 보조 활용을 고지한 에셋입니다. (수작업 검토·테스트 완료)

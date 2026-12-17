@@ -77,7 +77,7 @@ func _run() -> void:
 	check(start_btn != null and start_btn.get_node_or_null("PulseRing") != null, "시작 버튼에 펄스 링(btn-pulse) 적용")
 	check(title.get("_book_btn") != null and title.get("_updates_btn") != null and title.get("_credits_btn") != null and title.get("_settings_btn") != null, "타이틀 메뉴 버튼 4종 존재(도감·설정·크레딧·업데이트 내역)")
 	var summary_lbl: Label = title.get("_summary_label")
-	check(summary_lbl != null and summary_lbl.text.contains("발견한 마디 0 / 60"), "타이틀 진행 요약 표시")
+	check(summary_lbl != null and summary_lbl.text.contains("발견한 마디 0 / 192"), "타이틀 진행 요약 표시 (12곡 192마디)")
 	check(title.get("_dore") != null, "타이틀 도레 존재")
 	# 업데이트 내역 모달
 	title.call("_on_updates_pressed")
@@ -109,14 +109,14 @@ func _run() -> void:
 	var book: Control = title.get("_recipe_book")
 	check(book != null and book.visible, "마디 도감 버튼 → 도감 열림")
 	var book_grids: Array = _collect(book, "GridContainer")
-	check_eq(book_grids.size(), 4, "도감에 4곡 그리드")
+	check_eq(book_grids.size(), 12, "도감에 12곡 그리드")
 	var card_count := 0
-	if book_grids.size() == 4:
+	if book_grids.size() == 12:
 		for g in book_grids:
 			card_count += (g as GridContainer).get_child_count()
-	check_eq(card_count, 60, "도감 카드 60개(전체 마디)")
+	check_eq(card_count, 192, "도감 카드 192개(전체 마디)")
 	var progress_lbl: Label = book.get("_progress_label")
-	check(progress_lbl != null and progress_lbl.text.contains("0 / 60"), "도감 진행 표시 0 / 60")
+	check(progress_lbl != null and progress_lbl.text.contains("0 / 192"), "도감 진행 표시 0 / 192")
 	book.call("_close")
 	await process_frame
 	# 설정 모달
@@ -189,10 +189,43 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var cards: Array = select.get("_cards")
-	check_eq(cards.size(), 4, "곡 선택 카드 4개")
+	check_eq(cards.size(), 4, "곡 선택 카드 4개(1장 첫 페이지)")
 	var card0: Button = cards[0]
 	check(card0.name == "SongCard1", "첫 카드 이름")
 	check((cards[1] as Button).has_theme_stylebox_override("normal"), "카드 스타일 적용")
+	# 챕터 탭: 3개 장, 한 장에 4곡씩
+	var tabs: Array = select.get("_tab_buttons")
+	check_eq(tabs.size(), 3, "챕터 탭 3개")
+	check_eq(str((tabs[0] as Button).text), "1장 · 첫 걸음", "1장 탭 제목")
+	check_eq(int(select.get("_active_chapter")), 0, "처음에는 1장")
+	var info_lbl: Label = select.get("_chapter_info")
+	check(info_lbl != null and info_lbl.text.contains("이 장의 별 0 / 12") and info_lbl.text.contains("4곡"), "챕터 정보에 장 별 진행·곡 수 표시")
+	select.call("_select_chapter", 1, "", false)
+	await process_frame
+	var ch2_songs: Array = select.get("_card_songs")
+	check_eq(ch2_songs.size(), 4, "2장 카드 4개")
+	check_eq(str(ch2_songs[0]["id"]), "song-5", "2장 첫 곡 = song-5")
+	check_eq(str(ch2_songs[3]["id"]), "song-8", "2장 마지막 곡 = song-8")
+	var ch2_cards: Array = select.get("_cards")
+	check_eq((ch2_cards[0] as Button).name, "SongCard1", "2장 카드 이름은 페이지 기준 SongCard1..4")
+	check_eq((ch2_cards[3] as Button).name, "SongCard4", "2장 카드 이름 SongCard4")
+	check(not bool(save_game.call("is_unlocked", "song-5")), "2장 첫 곡은 아직 잠금")
+	# 잠긴 5곡(2장 1번 카드) 누르면 토스트 + 선택 안 됨
+	select.call("_on_card_pressed", 0)
+	await process_frame
+	var toast2: Label = select.get("_toast")
+	check(toast2.modulate.a > 0.9 and toast2.text.contains("「리듬 대행진」"), "2장 잠긴 곡: 앞 곡 제목과 함께 토스트 안내")
+	check(str(app_state.get("selected_song_id")) == "song-1", "2장 잠긴 곡은 선택되지 않음")
+	select.call("_select_chapter", 2, "", false)
+	await process_frame
+	var ch3_songs: Array = select.get("_card_songs")
+	check_eq(ch3_songs.size(), 4, "3장 카드 4개")
+	check_eq(str(ch3_songs[0]["id"]), "song-9", "3장 첫 곡 = song-9")
+	check_eq(str(ch3_songs[3]["id"]), "song-12", "3장 마지막 곡 = song-12")
+	select.call("_select_chapter", 0, "", false)
+	await process_frame
+	cards = select.get("_cards")
+	check_eq(cards.size(), 4, "1장으로 복귀 → 카드 4개")
 	var mode_note: Label = select.get("_mode_note")
 	check(not mode_note.visible, "일반 모드에서는 연습 안내 숨김")
 	select.call("_set_practice_mode", true)
