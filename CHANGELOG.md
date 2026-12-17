@@ -30,6 +30,9 @@
 - 악보 공방 카드 잠금 문구가 카드 아래로 잘리던 문제(아이콘·라벨 위치 조정).
 - 모드별 결과 화면 분기 우선순위(오늘의 박자·악보 공방이 연습/도전 문구보다 먼저).
 
+### 배포
+- GitHub Pages(v2.0.0): **https://wbmaker2.github.io/fraction-beat/** — `main`에 소스·문서 푸시, `tools/deploy_pages.sh`로 `gh-pages`에 새 웹 빌드 배포. 배포 페이지에서 v2 타이틀(오늘의 박자·악보 만들기·0/192·0/12) 표시 확인. 검증 기록 `docs/v2-evidence.md`·캡처 `docs/screenshots_v2/`.
+
 ### 테스트·검증
 - headless 테스트 **11개 스위트 1,978개 통과**: frac 90 · chart_db 383 · judge_rules 190 · song_clock 56 · save_game 208 · run_flow 181 · bypass 200 · ui_regression 127 · challenge 73 · daily 214 · compose 256.
 - `test_bypass`: 12곡 모두 정상 플레이 100%·★★★·빈칸 첫 도전 성공, 모든 눈금 두드리기·무작위 두드리기 모두 별 0개(5곡은 4조각 마디 2개를 2조각 마디로 바꿔 모든 눈금 두드리기 64.4%로 차단).
