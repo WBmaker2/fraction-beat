@@ -1,0 +1,26 @@
+{
+  "name": "분수 비트: 박자 속 분수",
+  "short_name": "분수 비트",
+  "description": "마디(1)를 분수 악보로 채우고 조각이 끝나는 박자에 별북을 두드리는 리듬 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#171a35",
+  "theme_color": "#171a35",
+  "icons": [
+    {
+      "src": "index.icon.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "index.apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
