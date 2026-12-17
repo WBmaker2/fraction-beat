@@ -86,5 +86,5 @@
 
 - **실제 학생 3~5명 플레이테스트**(`docs/playtest-script.md` 절차, 조용한 관찰) — 미실시. AI 페르소나 자체 점검만 [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md)에 기록.
 - **사람의 손으로 4곡 캠페인 완주** 및 소리 청취·태블릿 터치·실제 지연 보정 감각 확인 — 미실시(시뮬레이션·자동 탭·단위 테스트로 대체 검증).
-- **GitHub Pages 배포(선택)** — 미실시. `tools/deploy_pages.sh` 준비만 해 둠(원격 저장소 설정 후 실행).
+- **GitHub Pages 배포** — 완료(2026-12-18): **https://wbmaker2.github.io/fraction-beat/** (GitHub: https://github.com/WBmaker2/fraction-beat, `main` 소스 / `gh-pages` 웹 빌드). `tools/deploy_pages.sh`로 배포했고, 배포 페이지에서 타이틀 렌더·게임 루프·Enter로 곡 선택 이동을 ego-browser로 확인했다.
 - Godot 에디터에서의 4.8 임포트 경고 정리(현재 루트는 오류 0으로 실행됨).

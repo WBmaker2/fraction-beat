@@ -1,7 +1,8 @@
 # 분수 비트: 박자 속 분수 (Fraction Beat)
 
 > 마디(1)를 분수 악보로 채우고, 조각이 끝나는 박자에 **별북**을 두드려 "한 마디 완성!"을 터뜨리는 **리듬 게임** — Godot 4.8 · GDScript · 웹(Compatibility) · 한국어
-> **현재 상태 (2026-12-17, v1.0.0):** **Phase 0~6 구현 완료.** 4곡 캠페인·판정 엔진(SongClock 1€ 필터)·빈칸 `?` 풀이·연습 모드·세이브·마디 도감·결과 요약·설정(지연 보정·접근성)·일시정지·세로 안내·크레딧/업데이트 내역을 구현했고, headless 자동 테스트 **8개 스위트 956개 통과**, 웹 빌드 `build/web/`(**index.pck 1.47MB**, gzip 전체 **10.41MB**)를 ego-browser에서 실제 플레이(1곡 자동 탭 97.4% ★★★ 풀콤보·2곡 해금·새로고침 후 기록 유지)로 확인했다. **남은 일: 실제 학생 플레이테스트(3~5명), 사람의 손으로 4곡 완주·소리 청취·태블릿 터치 확인, (선택) GitHub Pages 배포.** — [docs/final-evidence.md](docs/final-evidence.md) · [docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md) · [docs/phase3-gate.md](docs/phase3-gate.md) · [docs/sync-anatomy.md](docs/sync-anatomy.md)
+> **배포됨:** https://wbmaker2.github.io/fraction-beat/ (GitHub: https://github.com/WBmaker2/fraction-beat · 소스 `main`, 웹 빌드 `gh-pages`)
+> **현재 상태 (2026-12-17, v1.0.0):** **Phase 0~6 구현 완료.** 4곡 캠페인·판정 엔진(SongClock 1€ 필터)·빈칸 `?` 풀이·연습 모드·세이브·마디 도감·결과 요약·설정(지연 보정·접근성)·일시정지·세로 안내·크레딧/업데이트 내역을 구현했고, headless 자동 테스트 **8개 스위트 956개 통과**, 웹 빌드 `build/web/`(**index.pck 1.47MB**, gzip 전체 **10.41MB**)를 ego-browser에서 실제 플레이(1곡 자동 탭 97.4% ★★★ 풀콤보·2곡 해금·새로고침 후 기록 유지)로 확인했다. **GitHub Pages 배포 완료(2026-12-18):** https://wbmaker2.github.io/fraction-beat/ — 배포 페이지에서 타이틀 렌더·게임 루프·Enter로 곡 선택 이동을 확인했다. **남은 일: 실제 학생 플레이테스트(3~5명), 사람의 손으로 4곡 완주·소리 청취·태블릿 터치 확인.** — [docs/final-evidence.md](docs/final-evidence.md) · [docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md) · [docs/phase3-gate.md](docs/phase3-gate.md) · [docs/sync-anatomy.md](docs/sync-anatomy.md)
 > **세 번째 구현 추천 앱** — 첫 번째 [분수 젬 마스터](../../godot/fraction-gems/README.md), 두 번째 [분수 마법 카드 배틀: 균형의 탑](../fractional-spire/README.md)은 구현·배포 완료.
 
 ---
@@ -161,5 +162,5 @@ fraction-beat/
 
 - **실제 학생 플레이테스트(3~5명) 미실시** — [docs/playtest-script.md](docs/playtest-script.md) 절차로 진행해 [docs/PLAYTEST_RESULTS.md](docs/PLAYTEST_RESULTS.md) §3에 기록한다.
 - **사람의 손으로 4곡 캠페인 완주·소리 청취·태블릿 터치·실제 지연 보정 감각 확인 미실시** — 자동 테스트·시뮬레이션·ego-browser 자동 탭(1곡 97.4% ★★★)으로 대체 검증했다.
-- **GitHub Pages 배포(선택) 미실시** — `tools/deploy_pages.sh` 준비 완료. 배포 시 `gh-pages` 브랜치로 `build/web/`를 올리고 저장소 Pages 설정을 켜면 된다.
+- **배포됨:** https://wbmaker2.github.io/fraction-beat/ — `main`(소스)과 `gh-pages`(웹 빌드) 브랜치. 로컬에서 다시 배포하려면 `bash tools/deploy_pages.sh`를 실행한다.
 - **지연 보정 기본값 0ms** — 태블릿·블루투스 기기에서는 설정의 "두드려 보기"로 맞추도록 안내 문구가 들어 있다.

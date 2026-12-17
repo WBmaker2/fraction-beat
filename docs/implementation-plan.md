@@ -227,8 +227,8 @@ tools/build_web.py, tests/ 패턴을 재사용할 수 있어.
 | Phase 3 학습 콘텐츠·곡 흐름 | ☑ 완료 — 4곡·곡 선택·해금·결과·도감·연습·세이브, `docs/phase3-gate.md`(우회 3종 차단, 헛탭 가중 80 조정) |
 | Phase 4 손맛·프레젠테이션 | ☑ 완료 — `feel.gd`(플러그인 직접 호출 0), 별북·도레·시계탑·수직선·악보, gdfxr 효과음 6종, 전환·UI 연출 |
 | Phase 5 프레임·접근성·설정 | ☑ 완료 — 설정(볼륨·지연 보정 "두드려 보기"·움직임 줄이기·고대비·글자 크기), 일시정지 3클릭 재개, 세로 안내, 크레딧·업데이트, 입력 아이콘 |
-| Phase 6 웹 빌드·QA·플레이테스트 | ◐ 웹 빌드·QA·증거 완료(pck 1.47MB·gzip 10.41MB·테스트 956개·`final-evidence.md`·캡처 15장) / **실제 학생 플레이테스트·사람의 4곡 완주·소리 청취·배포(선택)는 미실시** |
+| Phase 6 웹 빌드·QA·플레이테스트 | ◐ 웹 빌드·QA·증거·**GitHub Pages 배포 완료**(https://wbmaker2.github.io/fraction-beat/, pck 1.47MB·gzip 10.41MB·테스트 956개·`final-evidence.md`·캡처 19장) / **실제 학생 플레이테스트·사람의 4곡 완주·소리 청취는 미실시** |
 
 > 각 Phase를 마칠 때마다 이 표를 갱신하고 `docs/UPDATELOG.md`·`CHANGELOG.md`에 기록합니다.
 >
-> **2026-12-17 구현 메모:** Phase 0~6을 한 세션에서 완료했다. 진행 중 바뀐 결정(헛탭 가중 20→80, ChiptunePlayer 대체 합성, Conductor 역할 분담)과 실측 수치는 `docs/sync-anatomy.md`·`docs/phase3-gate.md`·`docs/final-evidence.md`에 있다. 남은 일은 실제 학생 3~5명 플레이테스트(`docs/playtest-script.md` → `docs/PLAYTEST_RESULTS.md` §3), 사람의 손으로 4곡 완주·소리 청취·태블릿 터치 확인, (선택) `tools/deploy_pages.sh` 배포다.
+> **2026-12-17 구현 메모:** Phase 0~6을 한 세션에서 완료했다. 진행 중 바뀐 결정(헛탭 가중 20→80, ChiptunePlayer 대체 합성, Conductor 역할 분담)과 실측 수치는 `docs/sync-anatomy.md`·`docs/phase3-gate.md`·`docs/final-evidence.md`에 있다. 2026-12-18 GitHub Pages 배포 완료(https://wbmaker2.github.io/fraction-beat/). 남은 일은 실제 학생 3~5명 플레이테스트(`docs/playtest-script.md` → `docs/PLAYTEST_RESULTS.md` §3), 사람의 손으로 4곡 완주·소리 청취·태블릿 터치 확인이다.

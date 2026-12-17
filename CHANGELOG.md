@@ -1,5 +1,16 @@
 # 변경 이력 (CHANGELOG)
 
+## v1.0.0 배포 — 2026-12-18 (GitHub Pages)
+
+### 배포
+- GitHub 공개 저장소 생성: https://github.com/WBmaker2/fraction-beat (`main`: 소스·문서, `gh-pages`: 웹 빌드)
+- GitHub Pages 배포: **https://wbmaker2.github.io/fraction-beat/** — `tools/deploy_pages.sh`로 `build/web/`을 `gh-pages`에 푸시, Pages(gh-pages /) 빌드 완료·HTTP 200 확인
+- 배포 페이지를 ego-browser로 열어 타이틀 렌더·게임 루프(시계 바늘·도레 말풍선 변화)와 Enter로 곡 선택 화면(4곡 카드·잠금·연습 모드 토글) 이동 확인
+
+### 기타
+- `docs/.gdignore` 추가(문서용 스크린샷이 Godot 리소스로 임포트되지 않게), godot_ai 플러그인 자동 업데이트 반영
+- 업데이트 내역 `docs/UPDATELOG.md`·`README.md`·`docs/final-evidence.md`에 배포 주소·상태 반영
+
 ## v1.0.0 — 2026-12-17 (Phase 0~6 구현 완료)
 
 ### 추가 — 게임
