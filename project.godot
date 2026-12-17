@@ -1,0 +1,62 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="분수 비트: 박자 속 분수"
+config/description="마디(1)를 분수 악보로 채우고 조각이 끝나는 박자에 별북을 두드리는 리듬 게임"
+config/tags=PackedStringArray("educational", "math", "fractions", "rhythm", "music")
+run/main_scene="res://scenes/title.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0.0901961, 0.101961, 0.207843, 1)
+
+[autoload]
+
+SettingsManager="*res://addons/settings_menu/SettingsManager.gd"
+SettingsData="*res://scripts/user_settings.gd"
+OrientationGuard="*res://scripts/orientation_guard.gd"
+HighContrastOverlay="*res://scripts/high_contrast_overlay.gd"
+SaveGame="*res://scripts/save_game.gd"
+Conductor="*res://addons/conductor/condcutor.gd"
+Spark="*res://addons/saltmire_spark/spark.gd"
+GodotxLabelUp="*res://addons/godotx_label_up/runtime/godotx_label_up.gd"
+Juice="*res://addons/saltmire_juice/juice.gd"
+Trail="*res://addons/saltmire_trail/trail.gd"
+PulseLiteUI="*res://addons/pulselite_ui/PulseLiteUI.gd"
+Audio="*res://scripts/audio.gd"
+Feel="*res://scripts/feel.gd"
+Transition="*res://scripts/scene_transition.gd"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
+AppState="*res://scripts/app_state.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/saltmire_spark/plugin.cfg", "res://addons/godotx_label_up/plugin.cfg", "res://addons/saltmire_juice/plugin.cfg", "res://addons/saltmire_trail/plugin.cfg", "res://addons/pulselite_ui/plugin.cfg", "res://addons/settings_menu/plugin.cfg")
+
+[gui]
+
+theme/custom_font="res://assets/fonts/NotoSansKR-Regular.ttf"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.0901961, 0.101961, 0.207843, 1)
+
+[settings_menu]
+
+localization/builtin_french=false
