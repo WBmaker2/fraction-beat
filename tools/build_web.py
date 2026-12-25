@@ -28,7 +28,7 @@ BUILD = ROOT / "build"
 RELEASE = BUILD / "release-src"
 WEB_OUT = BUILD / "web"
 GODOT = Path(os.environ.get("GODOT_BIN", "/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot"))
-UVX = Path(os.environ.get("UVX_BIN", "/Users/kimhongnyeon/.local/bin/uvx"))
+UVX = Path(os.environ.get("UVX_BIN", str(Path.home() / ".local/bin/uvx")))
 FONT_SOURCE = ROOT / "assets" / "fonts" / "NotoSansKR-Regular.ttf"
 GLYPHS = BUILD / "glyphs.txt"
 
